@@ -1,6 +1,7 @@
 package com.banhmilabs.tmdb.cmp.feature.titledetails.ui
 
 import app.cash.turbine.test
+import com.banhmilabs.tmdb.cmp.feature.titledetails.nav.TitleDetailsRoute
 import com.banhmilabs.tmdb.core.model.Language
 import com.banhmilabs.tmdb.core.testing.MainDispatcherTest
 import com.banhmilabs.tmdb.service.favorites.fake.FakeFavoritesRepository
@@ -90,13 +91,13 @@ class TitleDetailsViewModelTest : MainDispatcherTest() {
     }
 
     @Test
-    fun recommendationClickOpensTitle() = runTest(testDispatcher) {
+    fun recommendationClickNavigatesToItsDetails() = runTest(testDispatcher) {
         val recommendation = CONTRACT_MOVIE_DETAILS.recommendations.first()
 
         viewModel.effects.test {
             viewModel.onIntent(TitleDetailsIntent.RecommendationClicked(recommendation))
 
-            assertEquals(TitleDetailsEffect.OpenTitle(recommendation), awaitItem())
+            assertEquals(TitleDetailsEffect.Navigate(TitleDetailsRoute(680, "MOVIE")), awaitItem())
         }
     }
 

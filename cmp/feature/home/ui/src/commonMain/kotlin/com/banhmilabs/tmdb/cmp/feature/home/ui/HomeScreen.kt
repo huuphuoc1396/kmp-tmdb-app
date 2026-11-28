@@ -70,16 +70,9 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-internal fun HomeScreen(
-    onTitleClick: (Title) -> Unit,
-    onFavoriteClick: (TitleId) -> Unit,
-    onSeeAllFavorites: () -> Unit,
-    viewModel: HomeViewModel = koinViewModel(),
-) {
+internal fun HomeScreen(onNavigate: (Any) -> Unit, viewModel: HomeViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val currentOnTitleClick by rememberUpdatedState(onTitleClick)
-    val currentOnFavoriteClick by rememberUpdatedState(onFavoriteClick)
-    val currentOnSeeAllFavorites by rememberUpdatedState(onSeeAllFavorites)
+    val currentOnNavigate by rememberUpdatedState(onNavigate)
     val language = Language.fromLocaleTag(Locale.current.toLanguageTag())
     LaunchedEffect(language) {
         viewModel.onIntent(HomeIntent.LanguageChanged(language))
@@ -87,9 +80,7 @@ internal fun HomeScreen(
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is HomeEffect.OpenTitle -> currentOnTitleClick(effect.title)
-                is HomeEffect.OpenFavorite -> currentOnFavoriteClick(effect.id)
-                HomeEffect.OpenFavorites -> currentOnSeeAllFavorites()
+                is HomeEffect.Navigate -> currentOnNavigate(effect.route)
             }
         }
     }

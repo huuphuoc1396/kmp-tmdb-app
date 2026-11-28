@@ -2,6 +2,7 @@ package com.banhmilabs.tmdb.cmp.feature.titledetails.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.banhmilabs.tmdb.cmp.feature.titledetails.nav.toDetailsRoute
 import com.banhmilabs.tmdb.core.common.AppResult
 import com.banhmilabs.tmdb.core.model.Language
 import com.banhmilabs.tmdb.core.model.Title
@@ -99,7 +100,7 @@ internal class TitleDetailsViewModel(
         send(TitleDetailsEffect.OpenTrailer(trailer.url))
     }
 
-    private fun openTitle(title: Title) = send(TitleDetailsEffect.OpenTitle(title))
+    private fun openTitle(title: Title) = send(TitleDetailsEffect.Navigate(title.id.toDetailsRoute()))
 
     private fun send(effect: TitleDetailsEffect) {
         viewModelScope.launch { _effects.send(effect) }

@@ -22,5 +22,5 @@ internal sealed interface FavoritesIntent {
 }
 
 internal sealed interface FavoritesEffect {
-    data class OpenTitle(val id: TitleId) : FavoritesEffect
+    data class Navigate(val route: Any) : FavoritesEffect
 }

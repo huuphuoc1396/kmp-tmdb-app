@@ -1,6 +1,8 @@
 package com.banhmilabs.tmdb.cmp.feature.home.ui
 
 import app.cash.turbine.test
+import com.banhmilabs.tmdb.cmp.feature.favorites.nav.FavoritesRoute
+import com.banhmilabs.tmdb.cmp.feature.titledetails.nav.TitleDetailsRoute
 import com.banhmilabs.tmdb.core.model.Language
 import com.banhmilabs.tmdb.core.model.TitleId
 import com.banhmilabs.tmdb.core.model.TitleType
@@ -76,20 +78,20 @@ class HomeViewModelFavoritesTest : MainDispatcherTest() {
     }
 
     @Test
-    fun favoriteClickOpensFavorite() = runTest(testDispatcher) {
+    fun favoriteClickNavigatesToItsDetails() = runTest(testDispatcher) {
         viewModel.effects.test {
             viewModel.onIntent(HomeIntent.FavoriteClicked(MOVIE))
 
-            assertEquals(HomeEffect.OpenFavorite(MOVIE), awaitItem())
+            assertEquals(HomeEffect.Navigate(TitleDetailsRoute(MOVIE.tmdbId, "MOVIE")), awaitItem())
         }
     }
 
     @Test
-    fun seeAllOpensFavorites() = runTest(testDispatcher) {
+    fun seeAllNavigatesToFavorites() = runTest(testDispatcher) {
         viewModel.effects.test {
             viewModel.onIntent(HomeIntent.SeeAllFavoritesClicked)
 
-            assertEquals(HomeEffect.OpenFavorites, awaitItem())
+            assertEquals(HomeEffect.Navigate(FavoritesRoute), awaitItem())
         }
     }
 

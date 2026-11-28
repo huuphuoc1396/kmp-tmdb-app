@@ -48,9 +48,5 @@ internal sealed interface HomeIntent {
 }
 
 internal sealed interface HomeEffect {
-    data class OpenTitle(val title: Title) : HomeEffect
-
-    data class OpenFavorite(val id: TitleId) : HomeEffect
-
-    data object OpenFavorites : HomeEffect
+    data class Navigate(val route: Any) : HomeEffect
 }

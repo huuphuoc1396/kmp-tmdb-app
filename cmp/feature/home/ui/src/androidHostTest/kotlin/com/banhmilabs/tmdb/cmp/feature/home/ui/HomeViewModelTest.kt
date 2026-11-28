@@ -2,6 +2,7 @@ package com.banhmilabs.tmdb.cmp.feature.home.ui
 
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
+import com.banhmilabs.tmdb.cmp.feature.titledetails.nav.TitleDetailsRoute
 import com.banhmilabs.tmdb.core.common.AppError
 import com.banhmilabs.tmdb.core.testing.MainDispatcherTest
 import com.banhmilabs.tmdb.service.title.domain.TitleCategory
@@ -88,11 +89,11 @@ class HomeViewModelTest : MainDispatcherTest() {
     }
 
     @Test
-    fun titleClickedOpensThatTitle() = runTest(testDispatcher) {
+    fun titleClickedNavigatesToItsDetails() = runTest(testDispatcher) {
         viewModel.effects.test {
             viewModel.onIntent(HomeIntent.TitleClicked(MOVIES_FEATURED.first()))
 
-            assertEquals(HomeEffect.OpenTitle(MOVIES_FEATURED.first()), awaitItem())
+            assertEquals(HomeEffect.Navigate(TitleDetailsRoute(1, "MOVIE")), awaitItem())
         }
     }
 }

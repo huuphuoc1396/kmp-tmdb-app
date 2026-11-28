@@ -1,4 +1,4 @@
-package com.banhmilabs.tmdb.cmp.feature.titledetails.ui.navigation
+package com.banhmilabs.tmdb.cmp.feature.titledetails.nav
 
 import com.banhmilabs.tmdb.core.model.TitleId
 import com.banhmilabs.tmdb.core.model.TitleType
