@@ -54,7 +54,8 @@ Each service has three modules:
 - `data`: repository implementations, TMDB endpoints, its own SQLDelight database, Koin module.
 - `fake`: in-memory fakes for tests, checked by the same contract test as `data`.
 
-A feature has a `ui` module (MVI ViewModel + screen) and, when needed, a `nav` module (route and arguments).
+A feature has a `ui` module (MVI ViewModel + screen) and, when other features navigate to it, a `nav` module
+(route and arguments; today `title-details` and `favorites`).
 `core:di` and the app shells are the only places that wire implementations together.
 
 ```mermaid
@@ -93,6 +94,27 @@ graph TD
 Forbidden: `ui → ui`, `ui → data`, `data → data`, `domain → data/fake`, `fake` outside tests, core → app,
 `native-*` → `cmp/`. The `tmdb.module` convention plugin fails the build on a forbidden module dependency, and Konsist
 tests (`architecture-test/`) reject framework imports in `domain`/`model`/`nav` and packages that don't match the path.
+
+### Navigation between features
+
+A feature opens another one through the target's `nav` module, never its screen (Navigation Compose, type-safe
+routes). The source ViewModel builds the route and emits it as an effect; the app shell only registers screens and
+navigates.
+
+```mermaid
+sequenceDiagram
+  participant VM as HomeViewModel
+  participant Screen as HomeScreen
+  participant Shell as App shell (AppNavHost)
+  participant Target as TitleDetailsScreen
+  VM->>VM: title.id.toDetailsRoute() (title-details nav)
+  VM-->>Screen: HomeEffect.Navigate(route)
+  Screen->>Shell: onNavigate(route)
+  Shell->>Target: navController.navigate(route)
+```
+
+- `nav` modules hold plain route data (`TitleDetailsRoute`, `FavoritesRoute`) and depend only on `core:model`.
+- Onboarding and Home have no `nav` module: no other feature opens them, so the shell handles onboarding → Home.
 
 ### Offline-first
 
