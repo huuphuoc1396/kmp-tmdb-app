@@ -28,13 +28,13 @@ One Kotlin core (network, storage, business logic) backs three apps:
 
 - UI based on the [TMDB Figma community design](https://www.figma.com/community/file/1059842558004825230/tmdb).
 - Data from the [TMDB API](https://developer.themoviedb.org/).
-- Module structure inspired by
-  [Airbnb](https://medium.com/p/fe836013a798) (feature + nav),
-  [Square](https://dpe.org/files/sessions/2022/DPESummit_Isolated_Development.pdf) (public / impl / fake),
-  [Slack](https://slack.engineering/stabilize-modularize-modernize-scaling-slacks-mobile-codebases-2/)
-  (Features / Services / Libraries) and the
-  [Android modularization guide](https://developer.android.com/topic/modularization/patterns).
-  More in [`docs/architecture.md` section 15](docs/architecture.md#15-references).
+- Module structure inspired by:
+  - [Airbnb](https://medium.com/p/fe836013a798): feature + nav.
+  - [Square](https://dpe.org/files/sessions/2022/DPESummit_Isolated_Development.pdf): public / impl / fake.
+  - [Slack](https://slack.engineering/stabilize-modularize-modernize-scaling-slacks-mobile-codebases-2/):
+    Features / Services / Libraries.
+  - The [Android modularization guide](https://developer.android.com/topic/modularization/patterns).
+  - More in [`docs/architecture.md` section 15](docs/architecture.md#15-references).
 
 ## Architecture
 
@@ -54,8 +54,11 @@ Each service has three modules:
 - `data`: repository implementations, TMDB endpoints, its own SQLDelight database, Koin module.
 - `fake`: in-memory fakes for tests, checked by the same contract test as `data`.
 
-A feature has a `ui` module (MVI ViewModel + screen) and, when other features navigate to it, a `nav` module
-(route and arguments; today `title-details` and `favorites`).
+Each feature has:
+
+- `ui`: MVI ViewModel + screen.
+- `nav` (only when other features navigate to it): route and arguments. Today `title-details` and `favorites`.
+
 `core:di` and the app shells are the only places that wire implementations together.
 
 ```mermaid
@@ -75,7 +78,11 @@ flowchart LR
 
 ### Module dependencies
 
-Dependencies point inwards: `ui → domain`, `data → domain + infrastructure`, and only the composition roots see `data`.
+Dependencies point inwards:
+
+- `ui → domain`.
+- `data → domain + infrastructure`.
+- Only the composition roots see `data`.
 
 ```mermaid
 graph TD
@@ -91,15 +98,25 @@ graph TD
   DOMAIN -.->|"one level, allowlisted (title → favorites)"| DOMAIN2["other domain"]
 ```
 
-Forbidden: `ui → ui`, `ui → data`, `data → data`, `domain → data/fake`, `fake` outside tests, core → app,
-`native-*` → `cmp/`. The `tmdb.module` convention plugin fails the build on a forbidden module dependency, and Konsist
-tests (`architecture-test/`) reject framework imports in `domain`/`model`/`nav` and packages that don't match the path.
+Forbidden:
+
+- `ui → ui`, `ui → data`, `data → data`, `domain → data/fake`.
+- `fake` outside tests.
+- core → app, `native-*` → `cmp/`.
+
+How the rules are enforced:
+
+- The `tmdb.module` convention plugin fails the build on a forbidden module dependency.
+- Konsist tests (`architecture-test/`) reject framework imports in `domain` / `model` / `nav` and packages that
+  don't match the path.
 
 ### Navigation between features
 
-A feature opens another one through the target's `nav` module, never its screen (Navigation Compose, type-safe
-routes). The source ViewModel builds the route and emits it as an effect; the app shell only registers screens and
-navigates.
+Navigation Compose with type-safe routes:
+
+- A feature opens another one through the target's `nav` module, never its screen.
+- The source ViewModel builds the route and emits it as an effect.
+- The app shell only registers screens and navigates.
 
 ```mermaid
 sequenceDiagram
@@ -114,7 +131,8 @@ sequenceDiagram
 ```
 
 - `nav` modules hold plain route data (`TitleDetailsRoute`, `FavoritesRoute`) and depend only on `core:model`.
-- Onboarding and Home have no `nav` module: no other feature opens them, so the shell handles onboarding → Home.
+- Onboarding and Home have no `nav` module: no other feature opens them.
+- The shell handles onboarding → Home itself.
 
 ### Offline-first
 
@@ -205,30 +223,41 @@ flowchart LR
 
 ### Other
 
-Koin (DI), Compose Multiplatform / Jetpack Compose / SwiftUI, Coil 3 / Nuke (images), SKIE (Swift-friendly Kotlin
-API), Detekt + ktlint, Kover (80% on `domain` / `data`), Konsist.
+- **DI**: Koin.
+- **UI**: Compose Multiplatform / Jetpack Compose / SwiftUI.
+- **Images**: Coil 3 / Nuke.
+- **iOS interop**: SKIE (Swift-friendly Kotlin API).
+- **Quality**: Detekt + ktlint, Kover (80% on `domain` / `data`), Konsist.
 
 ## Getting started
 
-Requirements: JDK 21, Android SDK (`sdk.dir` in `local.properties`), and macOS + Xcode 16+ for iOS (without them the
-iOS targets are skipped).
+Requirements:
+
+- JDK 21.
+- Android SDK (`sdk.dir` in `local.properties`).
+- macOS + Xcode 16+ for iOS. Without them the iOS targets are skipped.
 
 Add your TMDB **API Read Access Token** as `TMDB_ACCESS_TOKEN` in `secrets.properties` (or as an environment
-variable); without it, TMDB calls fail with `Unauthorized`:
+variable). Without it, TMDB calls fail with `Unauthorized`.
 
 ```bash
 cp secrets.properties.example secrets.properties
 ```
 
-**cmp**: Android with the command below; iOS by opening `cmp/iosApp/iosApp.xcodeproj` in Xcode.
+**cmp**
+
+- Android: run the command below.
+- iOS: open `cmp/iosApp/iosApp.xcodeproj` in Xcode.
 
 ```bash
 ./gradlew :cmp:androidApp:installDebug
 ```
 
-**native-android / native-ios**: publish the shared core, then open `native-android/` in Android Studio or
-`native-ios/TmdbNative.xcodeproj` in Xcode and run. Details in [`native-android/README.md`](native-android/README.md)
-and [`native-ios/README.md`](native-ios/README.md).
+**native-android / native-ios**
+
+1. Publish the shared core with the command below.
+2. Open `native-android/` in Android Studio, or `native-ios/TmdbNative.xcodeproj` in Xcode, and run.
+3. Details: [`native-android/README.md`](native-android/README.md), [`native-ios/README.md`](native-ios/README.md).
 
 ```bash
 ./gradlew publishSharedCore
@@ -252,8 +281,10 @@ One module:
 ./gradlew :<module>:testAndroidHostTest
 ```
 
-CI ([`ci.yml`](.github/workflows/ci.yml)) runs these checks on Ubuntu for pushes and pull requests to `main`. App
-builds, device / simulator tests and the native apps run locally.
+CI ([`ci.yml`](.github/workflows/ci.yml)):
+
+- Runs these checks on Ubuntu for pushes and pull requests to `main`.
+- App builds, device / simulator tests and the native apps run locally.
 
 ## License
 
