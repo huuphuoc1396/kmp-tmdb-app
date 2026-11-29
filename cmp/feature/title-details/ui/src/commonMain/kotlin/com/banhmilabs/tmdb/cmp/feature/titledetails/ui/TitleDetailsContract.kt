@@ -46,5 +46,5 @@ internal sealed interface TitleDetailsEffect {
 
     data class OpenTrailer(val url: String) : TitleDetailsEffect
 
-    data class OpenTitle(val title: Title) : TitleDetailsEffect
+    data class Navigate(val route: Any) : TitleDetailsEffect
 }

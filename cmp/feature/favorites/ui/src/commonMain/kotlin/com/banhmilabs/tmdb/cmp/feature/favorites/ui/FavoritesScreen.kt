@@ -70,11 +70,11 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 internal fun FavoritesScreen(
     onBack: () -> Unit,
-    onTitleClick: (TitleId) -> Unit,
+    onNavigate: (Any) -> Unit,
     viewModel: FavoritesViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val currentOnTitleClick by rememberUpdatedState(onTitleClick)
+    val currentOnNavigate by rememberUpdatedState(onNavigate)
     val language = Language.fromLocaleTag(Locale.current.toLanguageTag())
     LaunchedEffect(language) {
         viewModel.onIntent(FavoritesIntent.LanguageChanged(language))
@@ -82,7 +82,7 @@ internal fun FavoritesScreen(
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is FavoritesEffect.OpenTitle -> currentOnTitleClick(effect.id)
+                is FavoritesEffect.Navigate -> currentOnNavigate(effect.route)
             }
         }
     }

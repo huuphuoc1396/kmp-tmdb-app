@@ -245,8 +245,11 @@ Never `ui → ui`. In this order:
 4. When a slot is not enough (the component sits deep in A's tree): rename B's `nav` to `api`, declare an entry
    interface there, implement it in `B/ui` and bind it with Koin.
 
-Navigation between features goes through the target feature's `nav` module; the app shell builds the navigation
-graph.
+Navigation between features goes through the target feature's `nav` module. The source ViewModel builds the
+target's route from that module (`title.id.toDetailsRoute()`, `FavoritesRoute`) and emits a `Navigate(route)` effect;
+its screen forwards it through `onNavigate: (Any) -> Unit`. The app shell builds the navigation graph, passes
+`navController.navigate` to every screen, and keeps the special back-stack rules (for example removing onboarding
+once it is finished).
 
 ### 5.5 Creating modules on demand
 
@@ -434,8 +437,9 @@ ViewModels use androidx.lifecycle KMP and follow MVI:
 - **Effect**: a `sealed interface <Feature>Effect` of one-off events such as navigation, exposed as a `Flow` (`effects`)
   backed by a buffered `Channel`.
 
-The stateful `<Feature>Screen(callbacks, viewModel = koinViewModel())` collects `state` and `effects` and turns
-effects into callbacks for the app shell. It draws the stateless `<Feature>Content(state, onIntent)`, which UI tests
+The stateful `<Feature>Screen(callbacks, viewModel = koinViewModel())` collects `state` and `effects`: a
+navigation effect to another feature is `Navigate(route)` and goes to `onNavigate`, other effects (back, open a URL)
+go to their own callbacks or are handled in the screen. It draws the stateless `<Feature>Content(state, onIntent)`, which UI tests
 and previews use without Koin. The navigation entry only declares the destination and calls `<Feature>Screen`. There is no shared MVI base class until a second
 feature needs one. Reference: `cmp/feature/onboarding/ui`.
 
@@ -444,7 +448,7 @@ layer boundary. Only `navigation/` and `di/` are fixed packages:
 
 ```
 feature/<x>/ui/src/commonMain/kotlin/<root>/cmp/feature/<x>/ui/
-├── navigation/                   <X>Route, NavGraphBuilder.<x>Screen(callbacks)   (public API for the app shell)
+├── navigation/                   NavGraphBuilder.<x>Screen(callbacks); <X>Route here only until a nav module exists
 ├── di/                           Koin module (public)
 ├── <X>Contract.kt                <X>UiState, <X>Intent, <X>Effect
 ├── <X>ViewModel.kt

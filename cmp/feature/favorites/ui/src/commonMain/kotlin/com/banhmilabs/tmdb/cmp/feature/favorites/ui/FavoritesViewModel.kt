@@ -2,6 +2,7 @@ package com.banhmilabs.tmdb.cmp.feature.favorites.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.banhmilabs.tmdb.cmp.feature.titledetails.nav.toDetailsRoute
 import com.banhmilabs.tmdb.core.model.Language
 import com.banhmilabs.tmdb.service.favorites.domain.FavoritesRepository
 import com.banhmilabs.tmdb.service.title.domain.FavoriteTitle
@@ -44,7 +45,7 @@ internal class FavoritesViewModel(
             is FavoritesIntent.LanguageChanged -> language.value = intent.language
 
             is FavoritesIntent.TitleClicked -> viewModelScope.launch {
-                _effects.send(FavoritesEffect.OpenTitle(intent.id))
+                _effects.send(FavoritesEffect.Navigate(intent.id.toDetailsRoute()))
             }
 
             is FavoritesIntent.RemoveFavoriteClicked -> pendingRemoval.compareAndSet(null, intent.favorite)

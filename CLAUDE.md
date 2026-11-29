@@ -14,7 +14,8 @@ Current state: early. Production code exists in `core:common` (`AppResult`, `App
 (`service/favorites/{domain,data,fake}`, local favorites in SQLDelight; the favorites list with title data is the
 `ObserveFavoriteTitles` use case in `service:title:domain`), `core:testing` (`MainDispatcherTest`),
 the `cmp/` features onboarding (`cmp/feature/onboarding/ui`), Home with its favorites section (`cmp/feature/home/ui`)
-and My favorites (`cmp/feature/favorites/ui`), and the `native-ios`
+and My favorites (`cmp/feature/favorites/ui`), the `nav` modules of title details and My favorites
+(`cmp/feature/{title-details,favorites}/nav`, their routes), and the `native-ios`
 onboarding, Home, My favorites and Title details (`native-ios/TmdbNative/{Onboarding,Home,Favorites,TitleDetails}`). The other `core/*` modules are still
 skeletons with a `*SmokeTest` placeholder. New code follows `docs/architecture.md` (sections 5–8), not the
 skeleton or existing examples.
@@ -131,7 +132,7 @@ file uses the package of its path (`service/title/domain` → `com.banhmilabs.tm
 - New shared module: create it at its architecture path, add it to `settings.gradle.kts`, and apply only `alias(libs.plugins.tmdb.module)`. Type, namespace (`:service:title:domain` → `com.banhmilabs.tmdb.service.title.domain`), Kover and the dependency check come from the path; don't set them by hand. Konsist picks it up automatically.
 - Leaf names repeat (`domain`, `data`, `ui`); `tmdb.module` keeps klib names unique by setting `group` from the path.
 - A model goes in `core:model` only when two or more contexts (or a `nav` module) need it; otherwise it stays in its context's `domain`.
-- `cmp/` ViewModels follow MVI (`docs/architecture.md` 11): `<Feature>UiState` data class as `StateFlow`, `<Feature>Intent` sealed interface handled by `onIntent`, `<Feature>Effect` sealed interface as a `Flow` from a buffered `Channel`; stateful `<Feature>Screen` (gets the ViewModel, collects state and effects) draws stateless `<Feature>Content(state, onIntent)`; navigation only calls the screen. Packages by screen, not by layer: `navigation/` and `di/` fixed; contract, ViewModel and screen at the module root with `component/`; one package per screen once there are two. Reference: `cmp/feature/onboarding/ui`.
+- `cmp/` ViewModels follow MVI (`docs/architecture.md` 11): `<Feature>UiState` data class as `StateFlow`, `<Feature>Intent` sealed interface handled by `onIntent`, `<Feature>Effect` sealed interface as a `Flow` from a buffered `Channel`; stateful `<Feature>Screen` (gets the ViewModel, collects state and effects) draws stateless `<Feature>Content(state, onIntent)`; navigation only calls the screen. To open another feature the ViewModel builds the target's route from its `nav` module and emits `Navigate(route)`; the screen forwards it to `onNavigate: (Any) -> Unit`, which the app shell sets to `navController.navigate`. Packages by screen, not by layer: `navigation/` and `di/` fixed; contract, ViewModel and screen at the module root with `component/`; one package per screen once there are two. Reference: `cmp/feature/onboarding/ui`.
 - A use case is a class with `operator fun invoke`, no interface. Repository interfaces expose only what consumers need; `upsert`-style operations stay in `data`.
 - Coverage (80% line, DI/`*Dto`/generated excluded) is applied by `tmdb.module` to `domain` and `data` modules only.
 - Module dependencies use type-safe accessors: `implementation(projects.service.title.domain)`.
@@ -168,6 +169,7 @@ file uses the package of its path (`service/title/domain` → `com.banhmilabs.tm
 | Featured and popular title lists (observe, refresh) | `TitleListsRepository` | `service:title:domain` |
 | A title's favorite state (observe, set; local only, not per language) and all favorite IDs, newest first (`observeFavorites`) | `FavoritesRepository` | `service:favorites:domain` |
 | Favorites with title data (newest first, other-language fallback, refresh when missing) | `ObserveFavoriteTitles` | `service:title:domain` |
+| Navigate to a title's details / My favorites (cmp) | `TitleId.toDetailsRoute()`, `FavoritesRoute` | `cmp/feature/title-details/nav`, `cmp/feature/favorites/nav` |
 | A title's name, year, poster and first genre (light, per language) | `TitleDetailsRepository.observeSummary` | `service:title:domain` |
 | Koin start-up | `initKoin(appDeclaration)` | `core:di` |
 | Test Main dispatcher (ViewModel tests) | extend `MainDispatcherTest` | `core:testing` |

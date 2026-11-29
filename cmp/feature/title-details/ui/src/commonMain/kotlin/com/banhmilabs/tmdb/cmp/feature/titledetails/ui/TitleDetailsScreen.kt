@@ -76,12 +76,12 @@ import org.koin.core.parameter.parametersOf
 internal fun TitleDetailsScreen(
     titleId: TitleId,
     onBack: () -> Unit,
-    onTitleClick: (Title) -> Unit,
+    onNavigate: (Any) -> Unit,
     viewModel: TitleDetailsViewModel = koinViewModel { parametersOf(titleId) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val currentOnBack by rememberUpdatedState(onBack)
-    val currentOnTitleClick by rememberUpdatedState(onTitleClick)
+    val currentOnNavigate by rememberUpdatedState(onNavigate)
     val uriHandler = LocalUriHandler.current
     val language = Language.fromLocaleTag(Locale.current.toLanguageTag())
     LaunchedEffect(language) {
@@ -91,7 +91,7 @@ internal fun TitleDetailsScreen(
         viewModel.effects.collect { effect ->
             when (effect) {
                 TitleDetailsEffect.NavigateBack -> currentOnBack()
-                is TitleDetailsEffect.OpenTitle -> currentOnTitleClick(effect.title)
+                is TitleDetailsEffect.Navigate -> currentOnNavigate(effect.route)
                 is TitleDetailsEffect.OpenTrailer -> runCatching { uriHandler.openUri(effect.url) }
             }
         }

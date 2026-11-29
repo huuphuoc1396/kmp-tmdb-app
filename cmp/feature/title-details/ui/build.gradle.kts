@@ -9,6 +9,7 @@ kotlin {
             implementation(projects.service.favorites.domain)
             implementation(projects.service.title.domain)
             implementation(projects.cmp.designsystem)
+            implementation(projects.cmp.feature.titleDetails.nav)
             implementation(libs.androidx.navigation.compose)
             implementation(libs.androidx.lifecycle.viewmodel.compose)
             implementation(libs.androidx.lifecycle.runtime.compose)

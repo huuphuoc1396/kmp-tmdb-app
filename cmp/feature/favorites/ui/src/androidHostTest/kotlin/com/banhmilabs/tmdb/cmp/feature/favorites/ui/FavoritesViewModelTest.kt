@@ -1,6 +1,7 @@
 package com.banhmilabs.tmdb.cmp.feature.favorites.ui
 
 import app.cash.turbine.test
+import com.banhmilabs.tmdb.cmp.feature.titledetails.nav.TitleDetailsRoute
 import com.banhmilabs.tmdb.core.model.Language
 import com.banhmilabs.tmdb.core.model.TitleId
 import com.banhmilabs.tmdb.core.model.TitleType
@@ -64,11 +65,11 @@ class FavoritesViewModelTest : MainDispatcherTest() {
     }
 
     @Test
-    fun titleClickOpensTitle() = runTest(testDispatcher) {
+    fun titleClickNavigatesToItsDetails() = runTest(testDispatcher) {
         viewModel.effects.test {
             viewModel.onIntent(FavoritesIntent.TitleClicked(MOVIE))
 
-            assertEquals(FavoritesEffect.OpenTitle(MOVIE), awaitItem())
+            assertEquals(FavoritesEffect.Navigate(TitleDetailsRoute(MOVIE.tmdbId, "MOVIE")), awaitItem())
         }
     }
 

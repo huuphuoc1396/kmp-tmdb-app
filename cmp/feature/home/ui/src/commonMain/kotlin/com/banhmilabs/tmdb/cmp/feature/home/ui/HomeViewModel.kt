@@ -3,6 +3,8 @@ package com.banhmilabs.tmdb.cmp.feature.home.ui
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.banhmilabs.tmdb.cmp.feature.favorites.nav.FavoritesRoute
+import com.banhmilabs.tmdb.cmp.feature.titledetails.nav.toDetailsRoute
 import com.banhmilabs.tmdb.core.common.AppResult
 import com.banhmilabs.tmdb.core.model.Language
 import com.banhmilabs.tmdb.core.model.Title
@@ -107,8 +109,8 @@ internal class HomeViewModel(
             is HomeIntent.TitleClicked -> openTitle(intent.title)
             HomeIntent.Refresh -> refreshAll()
             is HomeIntent.Retry -> retry(intent.listType)
-            is HomeIntent.FavoriteClicked -> send(HomeEffect.OpenFavorite(intent.id))
-            HomeIntent.SeeAllFavoritesClicked -> send(HomeEffect.OpenFavorites)
+            is HomeIntent.FavoriteClicked -> send(HomeEffect.Navigate(intent.id.toDetailsRoute()))
+            HomeIntent.SeeAllFavoritesClicked -> send(HomeEffect.Navigate(FavoritesRoute))
             is HomeIntent.RemoveFavoriteClicked -> pendingRemoval.compareAndSet(null, intent.favorite)
             HomeIntent.RemoveFavoriteConfirmed -> confirmRemoval()
             HomeIntent.RemoveFavoriteDismissed -> pendingRemoval.value = null
@@ -125,7 +127,7 @@ internal class HomeViewModel(
         savedStateHandle[SELECTED_CATEGORY_KEY] = selected.name
     }
 
-    private fun openTitle(title: Title) = send(HomeEffect.OpenTitle(title))
+    private fun openTitle(title: Title) = send(HomeEffect.Navigate(title.id.toDetailsRoute()))
 
     private fun send(effect: HomeEffect) {
         viewModelScope.launch { _effects.send(effect) }
