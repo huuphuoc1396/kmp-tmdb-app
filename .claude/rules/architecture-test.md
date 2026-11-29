@@ -31,10 +31,10 @@ paths:
 
 ## Current rules
 - Packages: every file uses the package of its module path (`service/title/domain` → `com.banhmilabs.tmdb.service.title.domain`).
-- No frameworks in `core/model`, `service/*/domain`, `cmp/feature/*/nav` (`api` may use the Compose runtime).
+- No frameworks in `core/model`, `service/*/domain`; none but the Compose runtime (`androidx.compose.runtime`) in `cmp/feature/*/api`.
 - `service/*/domain` imports no `service.*.data|fake` and no `core.network|database|datastore|security|di`.
 - `core/model` imports nothing else in the app; `core/network|database|datastore` import no `service.*` and no `core.di`.
-- `cmp/feature/*/ui` imports no other feature's `ui` and no `service.*.data`.
+- `cmp/feature/*/impl` imports no other feature's `impl` and no `service.*.data`.
 - `core/` and `service/` import nothing from `cmp.*`.
 
 ## Do / Don't

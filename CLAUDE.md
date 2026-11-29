@@ -13,9 +13,9 @@ Current state: early. Production code exists in `core:common` (`AppResult`, `App
 (`service/title/{domain,data,fake}`, featured and popular lists and title details cached in SQLDelight), the `favorites` context
 (`service/favorites/{domain,data,fake}`, local favorites in SQLDelight; the favorites list with title data is the
 `ObserveFavoriteTitles` use case in `service:title:domain`), `core:testing` (`MainDispatcherTest`),
-the `cmp/` features onboarding (`cmp/feature/onboarding/ui`), Home with its favorites section (`cmp/feature/home/ui`)
-and My favorites (`cmp/feature/favorites/ui`), the `nav` modules of title details and My favorites
-(`cmp/feature/{title-details,favorites}/nav`, their routes), and the `native-ios`
+the `cmp/` features onboarding (`cmp/feature/onboarding/impl`), Home with its favorites section (`cmp/feature/home/impl`)
+and My favorites (`cmp/feature/favorites/impl`), the `api` modules of title details and My favorites
+(`cmp/feature/{title-details,favorites}/api`, their routes), and the `native-ios`
 onboarding, Home, My favorites and Title details (`native-ios/TmdbNative/{Onboarding,Home,Favorites,TitleDetails}`). The other `core/*` modules are still
 skeletons with a `*SmokeTest` placeholder. New code follows `docs/architecture.md` (sections 5–8), not the
 skeleton or existing examples.
@@ -72,7 +72,7 @@ Full (when the user asks, or before opening a PR):
 - Platform tests for modules whose `androidMain` / `iosMain` changed (emulator or simulator; say if skipped).
 
 ## Architecture
-- Three tiers: **Libraries** (`core/`), **Services** (`service/<context>/{domain,data,fake}`), **Features** (`cmp/feature/<x>/{nav,api,ui}`). `core:di` and each app shell are the composition roots.
+- Three tiers: **Libraries** (`core/`), **Services** (`service/<context>/{domain,data,fake}`), **Features** (`cmp/feature/<x>/{api,impl}`). `core:di` and each app shell are the composition roots.
 - Offline-first: UI ◄ ViewModel ◄ (use case) ◄ `Repository.observe()` ◄ SQLDelight (single source of truth). `Repository.refresh()` → Ktor → upsert into SQLDelight. The network never feeds the UI directly.
 - The `service/*/domain` modules (repository interfaces, use cases, their models) are the public API of the core. Platforms never see `data`, `network` or `database`.
 - Use cases are optional: create one only when it combines repositories, applies business rules, shapes data for a screen, or is reused by two features. Otherwise the ViewModel calls the repository directly. Never write a use case that only forwards.
@@ -95,7 +95,7 @@ and sets targets `android` (with host and device tests), `iosArm64`, `iosSimulat
 | Module | Purpose | May depend on |
 |---|---|---|
 | `core:common` | `AppResult`, `AppError`, `DispatcherProvider` | — |
-| `core:model` | Models shared by ≥ 2 contexts or a `nav` module (`TitleId`, `Title`, `Genre`, `Language`) | — |
+| `core:model` | Models shared by ≥ 2 contexts or an `api` module (`TitleId`, `Title`, `Genre`, `Language`) | — |
 | `core:security` | Master key (Keystore / Keychain), AES-GCM, database passphrases | `common`, `model` |
 | `core:network` | Ktor client factory, auth, cert pinning, error mapping (no endpoints) | `security`, kernel |
 | `core:database` | `DatabaseDriverFactory` (no tables; each `service/*/data` owns its own SQLDelight database) | `security`, kernel |
@@ -108,32 +108,32 @@ and sets targets `android` (with host and device tests), `iosArm64`, `iosSimulat
 | `service/<ctx>/fake` (on demand) | In-memory repository fakes + repository contract test | own `domain`, kernel |
 | `cmp/composeApp` | `App()`, navigation graph; builds the iOS framework `ComposeApp` (root of the app) | its own app, the shared core |
 | `cmp/androidApp` | Android application: `Application` (starts `initKoin`), `Activity` (root of the app) | its own app, the shared core |
-| `cmp/feature/<x>/nav` (on demand) | Route, Args, Result; renamed `api` when it must expose an entry interface | `core:model` |
-| `cmp/feature/<x>/ui` | ViewModel + screen | `nav`/`api` (same app), `service/*/domain`, the app's `designsystem`, kernel |
+| `cmp/feature/<x>/api` (on demand) | Route, Args, Result; entry interfaces when another feature needs this feature's UI | `core:model` |
+| `cmp/feature/<x>/impl` | ViewModel + screen, implementations of the feature's entries | `api` (same app), `service/*/domain`, the app's `designsystem`, kernel |
 | `architecture-test` | Konsist rules (JVM only) | — |
 
 Contexts: `title` (home lists, details, cast, videos, genres, search), `favorites`, `settings` (language, onboarding).
 Kernel = `core:common` + `core:model`. Test source sets may also use `service/*/fake` and `core:testing`.
 
-Forbidden: `ui → ui`, `ui → data`, `data → data`, `fake → data`, `domain → data`/`fake`, `fake` outside tests.
-Feature A needing something from feature B (5.4): its screen → B's `nav` route; data or logic → service `domain`;
-a stateless component → the app's `designsystem`; a stateful component → an entry interface in B's `api` (the renamed
-`nav`), implemented in B's `ui` and bound with Koin.
+Forbidden: `impl → impl`, `impl → data`, `data → data`, `fake → data`, `domain → data`/`fake`, `fake` outside tests.
+Feature A needing something from feature B (5.4): its screen → B's `api` route; data or logic → service `domain`;
+a stateless component → the app's `designsystem`; a stateful component → an entry interface in B's `api`,
+implemented in B's `impl` and bound with Koin.
 
 Enforced by `tmdb.module` (`build-logic/convention/.../buildlogic/DependencyRules.kt`): an unknown module path or a
 forbidden `project(...)` dependency fails configuration with `Rule: <from> -> <to>: …` (not checked in
 `cmp:androidApp`); the `domain → domain`
 allowlist is `DependencyRules.domainAllowlist` (one level, checked); the shared core never depends on an app. Enforced by Konsist (`architecture-test/`, over
-`core/`, `service/`, `cmp/`): `core:model`, `service/*/domain`, `cmp/feature/*/nav` import no frameworks (Ktor,
-SQLDelight, `androidx.`, Compose, Koin, `android.`, `platform.`); `domain` imports no `data`/`fake`/infrastructure/`di`;
-`network`/`database`/`datastore` import no `service`/`di`; feature `ui` imports no other `ui` and no `data`; every
+`core/`, `service/`, `cmp/`): `core:model`, `service/*/domain` import no frameworks (Ktor,
+SQLDelight, `androidx.`, Compose, Koin, `android.`, `platform.`), and `cmp/feature/*/api` none but the Compose runtime; `domain` imports no `data`/`fake`/infrastructure/`di`;
+`network`/`database`/`datastore` import no `service`/`di`; feature `impl` imports no other `impl` and no `data`; every
 file uses the package of its path (`service/title/domain` → `com.banhmilabs.tmdb.service.title.domain`).
 
 ## Conventions
 - New shared module: create it at its architecture path, add it to `settings.gradle.kts`, and apply only `alias(libs.plugins.tmdb.module)`. Type, namespace (`:service:title:domain` → `com.banhmilabs.tmdb.service.title.domain`), Kover and the dependency check come from the path; don't set them by hand. Konsist picks it up automatically.
-- Leaf names repeat (`domain`, `data`, `ui`); `tmdb.module` keeps klib names unique by setting `group` from the path.
-- A model goes in `core:model` only when two or more contexts (or a `nav` module) need it; otherwise it stays in its context's `domain`.
-- `cmp/` ViewModels follow MVI (`docs/architecture.md` 11): `<Feature>UiState` data class as `StateFlow`, `<Feature>Intent` sealed interface handled by `onIntent`, `<Feature>Effect` sealed interface as a `Flow` from a buffered `Channel`; stateful `<Feature>Screen` (gets the ViewModel, collects state and effects) draws stateless `<Feature>Content(state, onIntent)`; navigation only calls the screen. To open another feature the ViewModel builds the target's route from its `nav` module and emits `Navigate(route)`; the screen forwards it to `onNavigate: (Any) -> Unit`, which the app shell sets to `navController.navigate`. Packages by screen, not by layer: `navigation/` and `di/` fixed; contract, ViewModel and screen at the module root with `component/`; one package per screen once there are two. Reference: `cmp/feature/onboarding/ui`.
+- Leaf names repeat (`domain`, `data`, `impl`); `tmdb.module` keeps klib names unique by setting `group` from the path.
+- A model goes in `core:model` only when two or more contexts (or an `api` module) need it; otherwise it stays in its context's `domain`.
+- `cmp/` ViewModels follow MVI (`docs/architecture.md` 11): `<Feature>UiState` data class as `StateFlow`, `<Feature>Intent` sealed interface handled by `onIntent`, `<Feature>Effect` sealed interface as a `Flow` from a buffered `Channel`; stateful `<Feature>Screen` (gets the ViewModel, collects state and effects) draws stateless `<Feature>Content(state, onIntent)`; navigation only calls the screen. To open another feature the ViewModel builds the target's route from its `api` module and emits `Navigate(route)`; the screen forwards it to `onNavigate: (Any) -> Unit`, which the app shell sets to `navController.navigate`. Packages by screen, not by layer: `navigation/` and `di/` fixed; contract, ViewModel and screen at the module root with `component/`; one package per screen once there are two. Reference: `cmp/feature/onboarding/impl`.
 - A use case is a class with `operator fun invoke`, no interface. Repository interfaces expose only what consumers need; `upsert`-style operations stay in `data`.
 - Coverage (80% line, DI/`*Dto`/generated excluded) is applied by `tmdb.module` to `domain` and `data` modules only.
 - Module dependencies use type-safe accessors: `implementation(projects.service.title.domain)`.
@@ -170,7 +170,7 @@ file uses the package of its path (`service/title/domain` → `com.banhmilabs.tm
 | Featured and popular title lists (observe, refresh) | `TitleListsRepository` | `service:title:domain` |
 | A title's favorite state (observe, set; local only, not per language) and all favorite IDs, newest first (`observeFavorites`) | `FavoritesRepository` | `service:favorites:domain` |
 | Favorites with title data (newest first, other-language fallback, refresh when missing) | `ObserveFavoriteTitles` | `service:title:domain` |
-| Navigate to a title's details / My favorites (cmp) | `TitleId.toDetailsRoute()`, `FavoritesRoute` | `cmp/feature/title-details/nav`, `cmp/feature/favorites/nav` |
+| Navigate to a title's details / My favorites (cmp) | `TitleId.toDetailsRoute()`, `FavoritesRoute` | `cmp/feature/title-details/api`, `cmp/feature/favorites/api` |
 | A title's name, year, poster and first genre (light, per language) | `TitleDetailsRepository.observeSummary` | `service:title:domain` |
 | Koin start-up | `initKoin(appDeclaration)` | `core:di` |
 | Test Main dispatcher (ViewModel tests) | extend `MainDispatcherTest` | `core:testing` |
@@ -198,7 +198,7 @@ file uses the package of its path (`service/title/domain` → `com.banhmilabs.tm
 - Don't write ad-hoc `Fake*` classes in test code; add the fake to `service/<ctx>/fake` with its contract test. Small stubs of in-module collaborators stay `private` in the test class.
 - Don't use test doubles in iOS or Android instrumented tests; test against the real platform API.
 - Don't mock the database or HTTP client; use the in-memory SQLDelight driver and Ktor `MockEngine`.
-- Don't let a feature `ui` depend on another feature's `ui` or on any `service/*/data`.
+- Don't let a feature `impl` depend on another feature's `impl` or on any `service/*/data`.
 - Don't add a `domain → domain` dependency without adding the pair to `DependencyRules.domainAllowlist` (one level only) with its reason.
 - Don't create a use case that only forwards to a repository.
 - Don't feed network results to callers directly; upsert into SQLDelight and read through `observe()`.

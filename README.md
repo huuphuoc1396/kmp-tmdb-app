@@ -56,8 +56,9 @@ Each service has three modules:
 
 Each feature has:
 
-- `ui`: MVI ViewModel + screen.
-- `nav` (only when other features navigate to it): route and arguments. Today `title-details` and `favorites`.
+- `impl`: MVI ViewModel + screen.
+- `api` (only when other features navigate to it or use its entries): route, arguments and entry interfaces. Today
+  `title-details` and `favorites`.
 
 `core:di` and the app shells are the only places that wire implementations together.
 
@@ -80,16 +81,16 @@ flowchart LR
 
 Dependencies point inwards:
 
-- `ui → domain`.
+- `impl → domain`.
 - `data → domain + infrastructure`.
 - Only the composition roots see `data`.
 
 ```mermaid
 graph TD
-  SHELL["App shell + core:di"] --> UI["feature ui"]
+  SHELL["App shell + core:di"] --> IMPL["feature impl"]
   SHELL --> DATA["service data"]
   UI --> DOMAIN["service domain"]
-  UI --> NAV["feature nav"]
+  IMPL --> API["feature api"]
   UI --> DS["designsystem"]
   DATA --> DOMAIN
   DATA --> INFRA["network / database / datastore"]
@@ -100,21 +101,21 @@ graph TD
 
 Forbidden:
 
-- `ui → ui`, `ui → data`, `data → data`, `domain → data/fake`.
+- `impl → impl`, `impl → data`, `data → data`, `domain → data/fake`.
 - `fake` outside tests.
 - core → app, `native-*` → `cmp/`.
 
 How the rules are enforced:
 
 - The `tmdb.module` convention plugin fails the build on a forbidden module dependency.
-- Konsist tests (`architecture-test/`) reject framework imports in `domain` / `model` / `nav` and packages that
-  don't match the path.
+- Konsist tests (`architecture-test/`) reject framework imports in `domain` / `model` / `api` (`api` may use the
+  Compose runtime) and packages that don't match the path.
 
 ### Navigation between features
 
 Navigation Compose with type-safe routes:
 
-- A feature opens another one through the target's `nav` module, never its screen.
+- A feature opens another one through the target's `api` module, never its screen.
 - The source ViewModel builds the route and emits it as an effect.
 - The app shell only registers screens and navigates.
 
@@ -124,14 +125,14 @@ sequenceDiagram
   participant Screen as HomeScreen
   participant Shell as App shell (AppNavHost)
   participant Target as TitleDetailsScreen
-  VM->>VM: title.id.toDetailsRoute() (title-details nav)
+  VM->>VM: title.id.toDetailsRoute() (title-details api)
   VM-->>Screen: HomeEffect.Navigate(route)
   Screen->>Shell: onNavigate(route)
   Shell->>Target: navController.navigate(route)
 ```
 
-- `nav` modules hold plain route data (`TitleDetailsRoute`, `FavoritesRoute`) and depend only on `core:model`.
-- Onboarding and Home have no `nav` module: no other feature opens them.
+- `api` modules hold plain route data (`TitleDetailsRoute`, `FavoritesRoute`) and depend only on `core:model`.
+- Onboarding and Home have no `api` module: no other feature opens them.
 - The shell handles onboarding → Home itself.
 
 ### Offline-first

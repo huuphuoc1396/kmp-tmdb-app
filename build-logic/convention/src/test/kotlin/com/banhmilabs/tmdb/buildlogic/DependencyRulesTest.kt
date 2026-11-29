@@ -51,14 +51,14 @@ class DependencyRulesTest {
     }
 
     @Test
-    fun uiToUiIsRejected() {
-        assertRejected(":cmp:feature:home:ui", ":cmp:feature:details:ui")
+    fun implToImplIsRejected() {
+        assertRejected(":cmp:feature:home:impl", ":cmp:feature:details:impl")
     }
 
     @Test
-    fun uiToDataIsRejected() {
-        assertRejected(":cmp:feature:home:ui", ":service:title:data")
-        assertRejected(":cmp:feature:home:ui", ":core:network")
+    fun implToDataIsRejected() {
+        assertRejected(":cmp:feature:home:impl", ":service:title:data")
+        assertRejected(":cmp:feature:home:impl", ":core:network")
     }
 
     @Test
@@ -104,8 +104,8 @@ class DependencyRulesTest {
 
     @Test
     fun fakeAndTestingAllowedOnlyInTestScope() {
-        assertRejected(":cmp:feature:home:ui", ":service:title:fake")
-        assertAllowed(":cmp:feature:home:ui", ":service:title:fake", testScope = true)
+        assertRejected(":cmp:feature:home:impl", ":service:title:fake")
+        assertAllowed(":cmp:feature:home:impl", ":service:title:fake", testScope = true)
         assertRejected(":service:title:data", ":core:testing")
         assertAllowed(":service:title:data", ":core:testing", testScope = true)
     }
@@ -123,12 +123,12 @@ class DependencyRulesTest {
 
     @Test
     fun featureTypesFollowTable() {
-        assertAllowed(":cmp:feature:home:ui", ":cmp:feature:details:nav")
-        assertAllowed(":cmp:feature:home:ui", ":cmp:feature:favorites:api")
-        assertAllowed(":cmp:feature:home:ui", ":service:title:domain")
-        assertAllowed(":cmp:feature:home:ui", ":cmp:designsystem")
-        assertAllowed(":cmp:feature:details:nav", ":core:model")
-        assertRejected(":cmp:feature:details:nav", ":core:common")
+        assertAllowed(":cmp:feature:home:impl", ":cmp:feature:details:api")
+        assertAllowed(":cmp:feature:home:impl", ":cmp:feature:favorites:api")
+        assertAllowed(":cmp:feature:home:impl", ":service:title:domain")
+        assertAllowed(":cmp:feature:home:impl", ":cmp:designsystem")
+        assertAllowed(":cmp:feature:details:api", ":core:model")
+        assertRejected(":cmp:feature:details:api", ":core:common")
         assertRejected(":cmp:feature:details:api", ":service:title:domain")
         assertAllowed(":cmp:designsystem", ":core:model")
         assertRejected(":cmp:designsystem", ":service:title:domain")
@@ -136,9 +136,9 @@ class DependencyRulesTest {
 
     @Test
     fun sharedCoreNeverDependsOnAnApp() {
-        assertRejected(":core:di", ":cmp:feature:home:ui")
+        assertRejected(":core:di", ":cmp:feature:home:impl")
         assertRejected(":core:model", ":cmp:designsystem")
-        assertRejected(":service:title:domain", ":cmp:feature:details:nav")
+        assertRejected(":service:title:domain", ":cmp:feature:details:api")
         assertRejected(":core:di", ":cmp:designsystem", testScope = true)
     }
 
@@ -150,7 +150,7 @@ class DependencyRulesTest {
     @Test
     fun appShellMayDependOnSharedCoreAndOwnApp() {
         assertAllowed(":cmp:composeApp", ":cmp:designsystem")
-        assertAllowed(":cmp:composeApp", ":cmp:feature:home:ui")
+        assertAllowed(":cmp:composeApp", ":cmp:feature:home:impl")
         assertAllowed(":cmp:composeApp", ":core:di")
         assertAllowed(":cmp:androidApp", ":core:di")
         assertAllowed(":cmp:composeApp", ":service:settings:domain")
