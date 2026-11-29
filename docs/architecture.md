@@ -72,7 +72,7 @@ A small shopping app, chosen because it exercises every rule in this document:
 | | `service/checkout/domain` | Combines cart, catalog and account (see 5.3 rule 4) |
 | Features | `feature/product-list/ui` | Browse and search products |
 | | `feature/product-details/{nav,ui}` | One product; navigated to from the list |
-| | `feature/cart/{api,ui}` | Cart screen; exposes an `AddToCartButton` entry used inside other screens |
+| | `feature/cart/{api,ui}` | Cart screen; exposes `CartBadge` and `AddToCartButton` entries used inside other screens |
 
 How the example uses each rule:
 
@@ -84,7 +84,7 @@ How the example uses each rule:
 | Use cases (6.2) | `ObserveCart` would only forward, so the ViewModel calls `CartRepository.observe()` directly. `AddToCart` checks stock and quantity limits, so it is a use case. `CalculateCartTotal` applies discounts, so it is a use case. |
 | Repository surface (6.2) | `CatalogRepository` exposes `observeProducts`, `refresh`, `search`. `upsertProducts` stays inside `catalog/data`. |
 | Offline-first (7) | Product lists are read from the database and refreshed by TTL; the cart is local only and works offline. |
-| Feature to feature (5.4) | `PriceTag` (stateless, used by list and details) goes to the design system. The cart badge on the details screen is a `@Composable` slot filled by the app. The `AddToCartButton` deep inside each product-list row comes from `feature/cart/api`. |
+| Feature to feature (5.4) | `PriceTag` (stateless, used by list and details) goes to the design system. The cart badge on the details screen and the `AddToCartButton` inside each product-list row both come from `feature/cart/api`. |
 | Navigation | `product-list/ui` navigates through `product-details/nav` (`ProductDetailsRoute(productId: ProductId)`), never through `product-details/ui`. |
 | Fakes (8) | `FakeCatalogRepository` and `CatalogRepositoryContract` in `catalog/fake`; `CatalogRepositoryImplTest` and `FakeCatalogRepositoryTest` both extend the contract. |
 
@@ -170,7 +170,7 @@ The **public API of the shared core** is the set of `service/*/domain` modules. 
 | `core/testing` | testing | Shared test utilities |
 | `core/di` | root | Wiring of the shared core (`initKoin()`) |
 | `core/ios` | ios-sdk | `SharedCore` (start, repositories); exports its `api` dependencies (kernel, service domains) in the XCFramework |
-| `cmp/composeApp` | root (app) | `App()`, navigation graph, slots between features; KMP library that also builds the iOS framework |
+| `cmp/composeApp` | root (app) | `App()`, navigation graph, Koin modules of the features; KMP library that also builds the iOS framework |
 | `cmp/androidApp` | root (android-app) | Android application: `Application`, `Activity`, Koin start |
 | `service/<ctx>/domain` | domain | Context models, repository interfaces, use cases |
 | `service/<ctx>/data` | data | Repository implementations, endpoints + DTOs, mappers, queries, Koin module |
@@ -236,14 +236,16 @@ to an app.
 
 ### 5.4 When feature A needs something from feature B
 
-Never `ui → ui`. In this order:
+Never `ui → ui`. By what A needs:
 
-1. Data or logic: use `service/*/domain` directly.
-2. A stateless component: move it to the app's designsystem.
-3. A stateful component owned by B: A's screen takes a `@Composable` slot and the app shell passes B's composable (a
-   `@ViewBuilder` closure on SwiftUI).
-4. When a slot is not enough (the component sits deep in A's tree): rename B's `nav` to `api`, declare an entry
-   interface there, implement it in `B/ui` and bind it with Koin.
+1. Open B's screen: B's route from its `nav` module (below).
+2. Data or logic: use `service/*/domain` directly.
+3. A stateless component: move it to the app's designsystem.
+4. A stateful component owned by B, wherever it sits in A (a section of A's screen or a badge on every row): rename
+   B's `nav` to `api` and declare an entry interface there next to the route, implement it in `B/ui` and bind it with
+   Koin. A's stateful screen gets the entry from Koin and passes it to its stateless `Content` as a `@Composable`
+   lambda, so previews and UI tests need no Koin. `api` holds only routes and interfaces; the implementation, its
+   ViewModel and its `domain` stay in `B/ui`, so a feature that only navigates to B doesn't depend on B's `domain`.
 
 Navigation between features goes through the target feature's `nav` module. The source ViewModel builds the
 target's route from that module (`title.id.toDetailsRoute()`, `FavoritesRoute`) and emits a `Navigate(route)` effect;
@@ -425,7 +427,7 @@ tests.
 cmp/
 ├── designsystem/         # Theme, typography, stateless components, image loading, Compose resources
 ├── feature/<x>/{nav,api,ui}/
-├── composeApp/           # App(), type-safe navigation graph, slots between features, MainViewController()
+├── composeApp/           # App(), type-safe navigation graph, feature Koin modules, MainViewController()
 ├── androidApp/           # Activity, Application
 ├── iosApp/               # Hosts ComposeUIViewController only
 ```

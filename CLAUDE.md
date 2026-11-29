@@ -116,8 +116,9 @@ Contexts: `title` (home lists, details, cast, videos, genres, search), `favorite
 Kernel = `core:common` + `core:model`. Test source sets may also use `service/*/fake` and `core:testing`.
 
 Forbidden: `ui → ui`, `ui → data`, `data → data`, `fake → data`, `domain → data`/`fake`, `fake` outside tests.
-Feature A needing something from feature B: service `domain` → the app's `designsystem` → a `@Composable` slot passed by the
-app shell → an entry interface in B's `api` bound with Koin (5.4).
+Feature A needing something from feature B (5.4): its screen → B's `nav` route; data or logic → service `domain`;
+a stateless component → the app's `designsystem`; a stateful component → an entry interface in B's `api` (the renamed
+`nav`), implemented in B's `ui` and bound with Koin.
 
 Enforced by `tmdb.module` (`build-logic/convention/.../buildlogic/DependencyRules.kt`): an unknown module path or a
 forbidden `project(...)` dependency fails configuration with `Rule: <from> -> <to>: …` (not checked in
