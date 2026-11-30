@@ -208,3 +208,6 @@ change; only names, paths and packages do.
   moved `cmp/feature/*/*/build` outputs (built under the old names) were deleted instead.
 - Verification: the manual app run on Android and iOS was not done; `./gradlew assemble` built both apps' code
   (including the `ComposeApp` iOS framework).
+- Review on PR 68: the kinds are `FEATURE_API` / `FEATURE_IMPL` (not `API` / `IMPL`), so the enum says they are
+  feature modules and `API` is not read as Gradle's `api(...)`; the `Rule:` messages say "feature api" and
+  "feature impl". Paths stay `api` / `impl`.

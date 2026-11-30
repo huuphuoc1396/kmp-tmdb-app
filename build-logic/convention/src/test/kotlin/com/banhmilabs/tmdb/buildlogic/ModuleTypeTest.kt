@@ -27,8 +27,8 @@ class ModuleTypeTest {
 
     @Test
     fun featureModulesCarryTheirFeatureAndApp() {
-        assertEquals(ModuleType(ModuleKind.API, "cart", "cmp"), moduleTypeOf(":cmp:feature:cart:api"))
-        assertEquals(ModuleType(ModuleKind.IMPL, "home", "cmp"), moduleTypeOf(":cmp:feature:home:impl"))
+        assertEquals(ModuleType(ModuleKind.FEATURE_API, "cart", "cmp"), moduleTypeOf(":cmp:feature:cart:api"))
+        assertEquals(ModuleType(ModuleKind.FEATURE_IMPL, "home", "cmp"), moduleTypeOf(":cmp:feature:home:impl"))
     }
 
     @Test

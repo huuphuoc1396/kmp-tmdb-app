@@ -50,7 +50,7 @@ class ModuleConventionPlugin : Plugin<Project> {
             }
             ModuleKind.DOMAIN -> configureKover()
             ModuleKind.IOS_SDK -> configureIosSdk()
-            ModuleKind.DESIGNSYSTEM, ModuleKind.IMPL, ModuleKind.APP -> configureComposeMultiplatform()
+            ModuleKind.DESIGNSYSTEM, ModuleKind.FEATURE_IMPL, ModuleKind.APP -> configureComposeMultiplatform()
             else -> Unit
         }
         if (path == TMDB_SECRETS_MODULE) configureTmdbSecrets()
