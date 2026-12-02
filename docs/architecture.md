@@ -231,8 +231,10 @@ to an app.
    `service/checkout/domain`).
 
 `domain` and `core:model` import no frameworks (HTTP client, SQLDelight, Compose, `androidx.`, Koin, `android.`,
-`platform.`). `api` imports none either, except the Compose runtime (`androidx.compose.runtime`) for `@Composable`
-entry interfaces.
+`platform.`). `api` imports none either, except the Compose runtime (`androidx.compose.runtime`) and
+`androidx.compose.ui.Modifier` for `@Composable` entry interfaces. `api` holds only contracts: its classes are data
+classes or enums (routes, args, results), its objects are data objects, and its `@Composable` functions are abstract
+interface members; small route builders such as `TitleId.toDetailsRoute()` are allowed.
 
 ### 5.4 When feature A needs something from feature B
 
@@ -245,6 +247,10 @@ Never `impl → impl`. By what A needs:
    an entry interface in B's `api` next to the route, implement it in `B/impl` and bind it with Koin. A's stateful screen gets the entry from Koin and passes it to its stateless `Content` as a `@Composable`
    lambda, so previews and UI tests need no Koin. `api` holds only routes and interfaces; the implementation, its
    ViewModel and its `domain` stay in `B/impl`, so a feature that only navigates to B doesn't depend on B's `domain`.
+   Example: Home shows the favorites section through `FavoritesSectionEntry` (`cmp/feature/favorites/api`), which
+   `favorites/impl` implements with its own ViewModel and binds in `favoritesModule`. The entry takes
+   `onNavigate` and a `Modifier` and draws nothing when it has nothing to show, so the host spaces it with the
+   modifier.
 
 Navigation between features goes through the target feature's `api` module. The source ViewModel builds the
 target's route from that module (`title.id.toDetailsRoute()`, `FavoritesRoute`) and emits a `Navigate(route)` effect;
@@ -367,7 +373,7 @@ Rules:
 |---|---|
 | Module type from path; unknown paths rejected | `tmdb.module` (`moduleTypeOf` in `build-logic`) |
 | Allowed dependencies (5.3 table), the `domain → domain` allowlist and its one-level depth | `tmdb.module` (`DependencyRules`): a forbidden `project(...)` dependency fails configuration with `Rule: <from> -> <to>: …` |
-| No framework imports; package matches the path; import rules | Konsist (`architecture-test`) |
+| No framework imports; package matches the path; import rules; feature `api` holds only contracts | Konsist (`architecture-test`) |
 | Unique module names per path | `tmdb.module` sets `group` from the path |
 
 Every shared module applies only `alias(libs.plugins.tmdb.module)`; KMP targets, Detekt and (for `domain` / `data`)
@@ -378,7 +384,8 @@ Module paths recognised by `moduleTypeOf`: `:core:<name>`, `:service:<ctx>:domai
 `:cmp:feature:<x>:api|impl`. The shared core (`core/`, `service/`) never depends on an app.
 
 `tmdb.module` configures `cmp/`: `composeApp` as a KMP library with the iOS framework, `androidApp` as an Android
-application, and Compose Multiplatform on its `designsystem`, `impl` and `composeApp` modules.
+application, Compose Multiplatform on its `designsystem`, `impl` and `composeApp` modules, and on `api` modules only
+the Compose compiler with the Compose runtime and UI (for entry interfaces).
 
 The standalone `native-*` projects are outside the KMP build, so neither `tmdb.module` nor Konsist checks them. Their
 boundary is the published API: they compile only against what the core publishes. Each runs its own Detekt and unit

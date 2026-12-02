@@ -43,11 +43,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.banhmilabs.tmdb.cmp.designsystem.TmdbSpacing
 import com.banhmilabs.tmdb.cmp.designsystem.component.PosterRow
 import com.banhmilabs.tmdb.cmp.designsystem.component.PosterRowDefaults
-import com.banhmilabs.tmdb.cmp.designsystem.component.RemoveFavoriteDialog
 import com.banhmilabs.tmdb.cmp.designsystem.preview.TmdbPreview
 import com.banhmilabs.tmdb.cmp.designsystem.preview.TmdbPreviews
+import com.banhmilabs.tmdb.cmp.feature.favorites.api.FavoritesSectionEntry
 import com.banhmilabs.tmdb.cmp.feature.home.impl.component.CategoryTabs
-import com.banhmilabs.tmdb.cmp.feature.home.impl.component.FavoritesSection
 import com.banhmilabs.tmdb.cmp.feature.home.impl.component.HomeHeader
 import com.banhmilabs.tmdb.cmp.feature.home.impl.component.RowMessage
 import com.banhmilabs.tmdb.cmp.feature.home.impl.component.SearchField
@@ -61,16 +60,19 @@ import com.banhmilabs.tmdb.core.model.Language
 import com.banhmilabs.tmdb.core.model.Title
 import com.banhmilabs.tmdb.core.model.TitleId
 import com.banhmilabs.tmdb.core.model.TitleType
-import com.banhmilabs.tmdb.service.title.domain.FavoriteTitle
 import com.banhmilabs.tmdb.service.title.domain.TitleCategory
 import com.banhmilabs.tmdb.service.title.domain.TitleListType
-import com.banhmilabs.tmdb.service.title.domain.TitleSummary
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-internal fun HomeScreen(onNavigate: (Any) -> Unit, viewModel: HomeViewModel = koinViewModel()) {
+internal fun HomeScreen(
+    onNavigate: (Any) -> Unit,
+    viewModel: HomeViewModel = koinViewModel(),
+    favoritesSection: FavoritesSectionEntry = koinInject(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val currentOnNavigate by rememberUpdatedState(onNavigate)
     val language = Language.fromLocaleTag(Locale.current.toLanguageTag())
@@ -84,19 +86,21 @@ internal fun HomeScreen(onNavigate: (Any) -> Unit, viewModel: HomeViewModel = ko
             }
         }
     }
-    HomeContent(state = state, onIntent = viewModel::onIntent)
+    HomeContent(
+        state = state,
+        onIntent = viewModel::onIntent,
+        favoritesSection = { favoritesSection.Section(onNavigate = onNavigate, modifier = it) },
+    )
 }
 
 @Composable
-internal fun HomeContent(state: HomeUiState, onIntent: (HomeIntent) -> Unit, modifier: Modifier = Modifier) {
+internal fun HomeContent(
+    state: HomeUiState,
+    onIntent: (HomeIntent) -> Unit,
+    modifier: Modifier = Modifier,
+    favoritesSection: @Composable (Modifier) -> Unit = {},
+) {
     val pullState = rememberPullToRefreshState()
-    state.pendingRemoval?.let { pending ->
-        RemoveFavoriteDialog(
-            titleName = pending.summary?.name,
-            onConfirm = { onIntent(HomeIntent.RemoveFavoriteConfirmed) },
-            onDismiss = { onIntent(HomeIntent.RemoveFavoriteDismissed) },
-        )
-    }
     Box(modifier = modifier.fillMaxSize()) {
         Image(
             painter = painterResource(Res.drawable.home_background),
@@ -142,7 +146,7 @@ internal fun HomeContent(state: HomeUiState, onIntent: (HomeIntent) -> Unit, mod
                         onSelect = { onIntent(HomeIntent.CategorySelected(it)) },
                     )
                     Spacer(modifier = Modifier.height(TmdbSpacing.xxl))
-                    HomeRows(state = state, onIntent = onIntent)
+                    HomeRows(state = state, onIntent = onIntent, favoritesSection = favoritesSection)
                 }
             }
         }
@@ -150,7 +154,12 @@ internal fun HomeContent(state: HomeUiState, onIntent: (HomeIntent) -> Unit, mod
 }
 
 @Composable
-private fun HomeRows(state: HomeUiState, onIntent: (HomeIntent) -> Unit) {
+private fun HomeRows(
+    state: HomeUiState,
+    onIntent: (HomeIntent) -> Unit,
+    favoritesSection: @Composable (Modifier) -> Unit,
+) {
+    val sectionPadding = Modifier.padding(horizontal = TmdbSpacing.xxl - TmdbSpacing.sm)
     if (state.featured == RowState.Loading && state.popular == RowState.Loading) {
         Box(
             modifier = Modifier.fillMaxWidth().heightIn(min = PosterRowDefaults.PosterHeight),
@@ -158,16 +167,16 @@ private fun HomeRows(state: HomeUiState, onIntent: (HomeIntent) -> Unit) {
         ) {
             CircularProgressIndicator(color = MaterialTheme.colorScheme.secondary)
         }
-        Favorites(state = state, onIntent = onIntent)
+        favoritesSection(Modifier.padding(top = TmdbSpacing.xxl).then(sectionPadding))
         return
     }
     TitleRow(row = state.featured, category = state.selectedCategory, listType = TitleListType.FEATURED, onIntent)
-    if (state.favoritesCount > 0) {
-        Favorites(state = state, onIntent = onIntent)
-        Spacer(modifier = Modifier.height(TmdbSpacing.xxl))
-    } else {
-        Spacer(modifier = Modifier.height(TmdbSpacing.xl))
-    }
+    Spacer(modifier = Modifier.height(TmdbSpacing.xl))
+    favoritesSection(
+        Modifier
+            .padding(top = TmdbSpacing.xxl - TmdbSpacing.xl, bottom = TmdbSpacing.xxl)
+            .then(sectionPadding),
+    )
     Text(
         text = stringResource(Res.string.home_popular_heading),
         modifier = Modifier.padding(horizontal = TmdbSpacing.xxl).semantics { heading() },
@@ -176,20 +185,6 @@ private fun HomeRows(state: HomeUiState, onIntent: (HomeIntent) -> Unit) {
     )
     Spacer(modifier = Modifier.height(TmdbSpacing.md))
     TitleRow(row = state.popular, category = state.selectedCategory, listType = TitleListType.POPULAR, onIntent)
-}
-
-@Composable
-private fun Favorites(state: HomeUiState, onIntent: (HomeIntent) -> Unit) {
-    if (state.favoritesCount == 0) return
-    Spacer(modifier = Modifier.height(TmdbSpacing.xxl))
-    FavoritesSection(
-        favorites = state.favorites,
-        count = state.favoritesCount,
-        onFavoriteClick = { onIntent(HomeIntent.FavoriteClicked(it)) },
-        onRemoveClick = { onIntent(HomeIntent.RemoveFavoriteClicked(it)) },
-        onSeeAll = { onIntent(HomeIntent.SeeAllFavoritesClicked) },
-        modifier = Modifier.padding(horizontal = TmdbSpacing.xxl - TmdbSpacing.sm),
-    )
 }
 
 @Composable
@@ -232,13 +227,6 @@ private val previewTitles = listOf(
     "Kingdom of the Planet of the Apes",
 ).mapIndexed { index, name -> Title(TitleId(index + 1L, TitleType.MOVIE), name, posterUrl = null) }
 
-internal val previewFavorites = previewTitles.take(3).map { title ->
-    FavoriteTitle(
-        id = title.id,
-        summary = TitleSummary(title.id, title.name, posterUrl = null, releaseYear = 2024, firstGenre = "Drama"),
-    )
-}
-
 @TmdbPreviews
 @Composable
 private fun HomeContentPreview() {
@@ -247,8 +235,6 @@ private fun HomeContentPreview() {
             state = HomeUiState(
                 featured = RowState.Titles(previewTitles),
                 popular = RowState.Titles(previewTitles.reversed()),
-                favorites = previewFavorites,
-                favoritesCount = previewFavorites.size,
             ),
             onIntent = {},
         )

@@ -1,4 +1,4 @@
-package com.banhmilabs.tmdb.cmp.feature.home.impl
+package com.banhmilabs.tmdb.cmp.feature.favorites.impl.section
 
 import app.cash.turbine.test
 import com.banhmilabs.tmdb.cmp.feature.favorites.api.FavoritesRoute
@@ -8,24 +8,26 @@ import com.banhmilabs.tmdb.core.model.TitleId
 import com.banhmilabs.tmdb.core.model.TitleType
 import com.banhmilabs.tmdb.core.testing.MainDispatcherTest
 import com.banhmilabs.tmdb.service.favorites.fake.FakeFavoritesRepository
-import com.banhmilabs.tmdb.service.title.domain.TitleCategory
+import com.banhmilabs.tmdb.service.title.domain.ObserveFavoriteTitles
 import com.banhmilabs.tmdb.service.title.fake.FakeTitleDetailsRepository
 import com.banhmilabs.tmdb.service.title.fake.TitleDetailsRepositoryContract.Companion.CONTRACT_MOVIE_DETAILS
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class HomeViewModelFavoritesTest : MainDispatcherTest() {
+class FavoritesSectionViewModelTest : MainDispatcherTest() {
     private val favorites = FakeFavoritesRepository()
     private val details = FakeTitleDetailsRepository()
-    private val viewModel by lazy { homeViewModel(homeTestRepository(), favorites = favorites, details = details) }
+    private val viewModel by lazy { FavoritesSectionViewModel(ObserveFavoriteTitles(favorites, details), favorites) }
 
     @Test
     fun noFavoritesGivesEmptySection() = runTest(testDispatcher) {
-        start(viewModel)
+        start()
 
         assertEquals(emptyList(), viewModel.state.value.favorites)
-        assertEquals(0, viewModel.state.value.favoritesCount)
+        assertEquals(0, viewModel.state.value.count)
     }
 
     @Test
@@ -33,33 +35,21 @@ class HomeViewModelFavoritesTest : MainDispatcherTest() {
         val ids = (1L..12L).map { TitleId(it, TitleType.MOVIE) }
         ids.forEach { favorites.setFavorite(it, isFavorite = true) }
 
-        start(viewModel)
+        start()
 
-        assertEquals(ids.reversed().take(HOME_FAVORITES_LIMIT), viewModel.state.value.favorites.map { it.id })
-        assertEquals(12, viewModel.state.value.favoritesCount)
-    }
-
-    @Test
-    fun sectionIsTheSameForEveryCategory() = runTest(testDispatcher) {
-        favorites.setFavorite(MOVIE, isFavorite = true)
-        start(viewModel)
-        val before = viewModel.state.value.favorites
-
-        viewModel.onIntent(HomeIntent.CategorySelected(TitleCategory.ANIME))
-
-        assertEquals(before, viewModel.state.value.favorites)
-        assertEquals(1, viewModel.state.value.favoritesCount)
+        assertEquals(ids.reversed().take(FAVORITES_SECTION_LIMIT), viewModel.state.value.favorites.map { it.id })
+        assertEquals(12, viewModel.state.value.count)
     }
 
     @Test
     fun favoritesUpdateWhenOneIsAddedOrRemoved() = runTest(testDispatcher) {
-        start(viewModel)
+        start()
 
         favorites.setFavorite(MOVIE, isFavorite = true)
         assertEquals(listOf(MOVIE), viewModel.state.value.favorites.map { it.id })
 
         favorites.setFavorite(MOVIE, isFavorite = false)
-        assertEquals(0, viewModel.state.value.favoritesCount)
+        assertEquals(0, viewModel.state.value.count)
     }
 
     @Test
@@ -70,29 +60,34 @@ class HomeViewModelFavoritesTest : MainDispatcherTest() {
         details.refresh(MOVIE, Language.EN_US)
         favorites.setFavorite(MOVIE, isFavorite = true)
 
-        start(viewModel, Language.PT_BR)
+        start(Language.PT_BR)
         assertEquals("Clube da Luta", viewModel.state.value.favorites.single().summary?.name)
 
-        viewModel.onIntent(HomeIntent.LanguageChanged(Language.EN_US))
+        viewModel.onIntent(FavoritesSectionIntent.LanguageChanged(Language.EN_US))
         assertEquals("Fight Club", viewModel.state.value.favorites.single().summary?.name)
     }
 
     @Test
     fun favoriteClickNavigatesToItsDetails() = runTest(testDispatcher) {
         viewModel.effects.test {
-            viewModel.onIntent(HomeIntent.FavoriteClicked(MOVIE))
+            viewModel.onIntent(FavoritesSectionIntent.TitleClicked(MOVIE))
 
-            assertEquals(HomeEffect.Navigate(TitleDetailsRoute(MOVIE.tmdbId, "MOVIE")), awaitItem())
+            assertEquals(FavoritesSectionEffect.Navigate(TitleDetailsRoute(MOVIE.tmdbId, "MOVIE")), awaitItem())
         }
     }
 
     @Test
     fun seeAllNavigatesToFavorites() = runTest(testDispatcher) {
         viewModel.effects.test {
-            viewModel.onIntent(HomeIntent.SeeAllFavoritesClicked)
+            viewModel.onIntent(FavoritesSectionIntent.SeeAllClicked)
 
-            assertEquals(HomeEffect.Navigate(FavoritesRoute), awaitItem())
+            assertEquals(FavoritesSectionEffect.Navigate(FavoritesRoute), awaitItem())
         }
+    }
+
+    private fun TestScope.start(language: Language = Language.EN_US) {
+        backgroundScope.launch { viewModel.state.collect {} }
+        viewModel.onIntent(FavoritesSectionIntent.LanguageChanged(language))
     }
 
     private companion object {

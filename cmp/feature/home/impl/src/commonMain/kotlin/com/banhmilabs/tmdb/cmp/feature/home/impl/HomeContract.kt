@@ -2,8 +2,6 @@ package com.banhmilabs.tmdb.cmp.feature.home.impl
 
 import com.banhmilabs.tmdb.core.model.Language
 import com.banhmilabs.tmdb.core.model.Title
-import com.banhmilabs.tmdb.core.model.TitleId
-import com.banhmilabs.tmdb.service.title.domain.FavoriteTitle
 import com.banhmilabs.tmdb.service.title.domain.TitleCategory
 import com.banhmilabs.tmdb.service.title.domain.TitleListType
 
@@ -20,9 +18,6 @@ internal data class HomeUiState(
     val featured: RowState = RowState.Loading,
     val popular: RowState = RowState.Loading,
     val isRefreshing: Boolean = false,
-    val favorites: List<FavoriteTitle> = emptyList(),
-    val favoritesCount: Int = 0,
-    val pendingRemoval: FavoriteTitle? = null,
 )
 
 internal sealed interface HomeIntent {
@@ -35,16 +30,6 @@ internal sealed interface HomeIntent {
     data object Refresh : HomeIntent
 
     data class Retry(val listType: TitleListType) : HomeIntent
-
-    data class FavoriteClicked(val id: TitleId) : HomeIntent
-
-    data object SeeAllFavoritesClicked : HomeIntent
-
-    data class RemoveFavoriteClicked(val favorite: FavoriteTitle) : HomeIntent
-
-    data object RemoveFavoriteConfirmed : HomeIntent
-
-    data object RemoveFavoriteDismissed : HomeIntent
 }
 
 internal sealed interface HomeEffect {

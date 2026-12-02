@@ -7,4 +7,7 @@
     <plurals name="favorites_count">
         <item quantity="other">%1$d phim</item>
     </plurals>
+    <string name="favorites_section_title">Yêu thích</string>
+    <string name="favorites_section_subtitle">Đã lưu để xem bất cứ lúc nào.</string>
+    <string name="favorites_section_view_all">Xem tất cả</string>
 </resources>

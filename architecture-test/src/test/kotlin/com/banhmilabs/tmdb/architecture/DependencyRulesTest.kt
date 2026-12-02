@@ -5,6 +5,7 @@ import com.lemonappdev.konsist.api.verify.assertFalse
 import org.junit.jupiter.api.Test
 
 private const val COMPOSE_RUNTIME = "androidx.compose.runtime."
+private const val COMPOSE_MODIFIER = "androidx.compose.ui.Modifier"
 
 class DependencyRulesTest {
     private val production = Konsist.scopeFromProduction()
@@ -29,11 +30,15 @@ class DependencyRulesTest {
     }
 
     @Test
-    fun `feature api uses no frameworks but the Compose runtime`() {
+    fun `feature api uses no frameworks but the Compose runtime and Modifier`() {
         production.filesMatching(Regex("cmp/feature/[^/]+/api"))
-            .assertFalse(additionalMessage = "Rule: feature api uses no frameworks but the Compose runtime") { file ->
+            .assertFalse(
+                additionalMessage = "Rule: feature api uses no frameworks but the Compose runtime and Modifier",
+            ) { file ->
                 file.imports.any { import ->
-                    frameworks.any(import.name::startsWith) && !import.name.startsWith(COMPOSE_RUNTIME)
+                    frameworks.any(import.name::startsWith) &&
+                        !import.name.startsWith(COMPOSE_RUNTIME) &&
+                        import.name != COMPOSE_MODIFIER
                 }
             }
     }

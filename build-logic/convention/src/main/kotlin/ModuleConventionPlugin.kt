@@ -3,6 +3,7 @@ import com.banhmilabs.tmdb.buildlogic.ModuleKind
 import com.banhmilabs.tmdb.buildlogic.ModuleType
 import com.banhmilabs.tmdb.buildlogic.TMDB_SECRETS_MODULE
 import com.banhmilabs.tmdb.buildlogic.configureAndroidApplication
+import com.banhmilabs.tmdb.buildlogic.configureComposeEntries
 import com.banhmilabs.tmdb.buildlogic.configureComposeMultiplatform
 import com.banhmilabs.tmdb.buildlogic.configureIosSdk
 import com.banhmilabs.tmdb.buildlogic.configureKotlinMultiplatform
@@ -51,6 +52,7 @@ class ModuleConventionPlugin : Plugin<Project> {
             ModuleKind.DOMAIN -> configureKover()
             ModuleKind.IOS_SDK -> configureIosSdk()
             ModuleKind.DESIGNSYSTEM, ModuleKind.FEATURE_IMPL, ModuleKind.APP -> configureComposeMultiplatform()
+            ModuleKind.FEATURE_API -> configureComposeEntries()
             else -> Unit
         }
         if (path == TMDB_SECRETS_MODULE) configureTmdbSecrets()
