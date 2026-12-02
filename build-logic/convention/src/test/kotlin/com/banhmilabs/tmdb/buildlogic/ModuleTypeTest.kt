@@ -27,9 +27,14 @@ class ModuleTypeTest {
 
     @Test
     fun featureModulesCarryTheirFeatureAndApp() {
-        assertEquals(ModuleType(ModuleKind.NAV, "details", "cmp"), moduleTypeOf(":cmp:feature:details:nav"))
-        assertEquals(ModuleType(ModuleKind.API, "cart", "cmp"), moduleTypeOf(":cmp:feature:cart:api"))
-        assertEquals(ModuleType(ModuleKind.UI, "home", "cmp"), moduleTypeOf(":cmp:feature:home:ui"))
+        assertEquals(ModuleType(ModuleKind.FEATURE_API, "cart", "cmp"), moduleTypeOf(":cmp:feature:cart:api"))
+        assertEquals(ModuleType(ModuleKind.FEATURE_IMPL, "home", "cmp"), moduleTypeOf(":cmp:feature:home:impl"))
+    }
+
+    @Test
+    fun oldFeatureModuleNamesAreUnknown() {
+        assertNull(moduleTypeOf(":cmp:feature:home:ui"))
+        assertNull(moduleTypeOf(":cmp:feature:details:nav"))
     }
 
     @Test
@@ -57,12 +62,11 @@ class ModuleTypeTest {
             ":service:title",
             ":service:title:impl",
             ":core:designsystem",
-            ":feature:home:ui",
-            ":feature:details:nav",
+            ":feature:home:impl",
+            ":feature:details:api",
             ":cmp",
             ":cmp:feature:home",
-            ":cmp:feature:home:impl",
-            ":cmp:android:feature:home:ui",
+            ":cmp:android:feature:home:impl",
             ":cmp:desktopApp",
             ":apps:cmp:composeApp",
             ":tools:x",

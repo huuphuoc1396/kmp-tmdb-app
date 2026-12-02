@@ -12,9 +12,8 @@ internal enum class ModuleKind {
     DOMAIN,
     DATA,
     FAKE,
-    NAV,
-    API,
-    UI,
+    FEATURE_API,
+    FEATURE_IMPL,
     APP,
     ANDROID_APP,
 }
@@ -48,9 +47,8 @@ private val APP_KINDS = mapOf(
 )
 
 private val FEATURE_KINDS = mapOf(
-    "nav" to ModuleKind.NAV,
-    "api" to ModuleKind.API,
-    "ui" to ModuleKind.UI,
+    "api" to ModuleKind.FEATURE_API,
+    "impl" to ModuleKind.FEATURE_IMPL,
 )
 
 internal fun moduleTypeOf(path: String): ModuleType? {

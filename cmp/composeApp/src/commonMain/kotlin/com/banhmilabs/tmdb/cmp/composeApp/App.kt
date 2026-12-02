@@ -12,8 +12,8 @@ import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import com.banhmilabs.tmdb.cmp.designsystem.TmdbTheme
-import com.banhmilabs.tmdb.cmp.feature.home.ui.navigation.HomeRoute
-import com.banhmilabs.tmdb.cmp.feature.onboarding.ui.navigation.OnboardingRoute
+import com.banhmilabs.tmdb.cmp.feature.home.impl.navigation.HomeRoute
+import com.banhmilabs.tmdb.cmp.feature.onboarding.impl.navigation.OnboardingRoute
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable

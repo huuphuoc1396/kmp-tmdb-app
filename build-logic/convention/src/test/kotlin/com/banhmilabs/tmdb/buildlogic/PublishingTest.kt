@@ -37,7 +37,7 @@ class PublishingTest {
     fun appModulesAreNotPublished() {
         listOf(
             ":cmp:designsystem",
-            ":cmp:feature:onboarding:ui",
+            ":cmp:feature:onboarding:impl",
             ":cmp:composeApp",
             ":cmp:androidApp",
         )

@@ -4,25 +4,37 @@ import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.verify.assertFalse
 import org.junit.jupiter.api.Test
 
+private const val COMPOSE_RUNTIME = "androidx.compose.runtime."
+
 class DependencyRulesTest {
     private val production = Konsist.scopeFromProduction()
-    private val forbiddenInUi =
-        Regex(Regex.escape(ROOT_PACKAGE) + """\.(cmp\.feature\.[^.]+\.ui|service\.[^.]+\.data)(\..*)?""")
+    private val forbiddenInImpl =
+        Regex(Regex.escape(ROOT_PACKAGE) + """\.(cmp\.feature\.[^.]+\.impl|service\.[^.]+\.data)(\..*)?""")
+    private val frameworks = listOf(
+        "io.ktor",
+        "app.cash.sqldelight",
+        "androidx.",
+        "org.jetbrains.compose",
+        "org.koin",
+        "android.",
+        "platform.",
+    )
 
     @Test
-    fun `model, domain and nav use no frameworks`() {
-        val frameworks = listOf(
-            "io.ktor",
-            "app.cash.sqldelight",
-            "androidx.",
-            "org.jetbrains.compose",
-            "org.koin",
-            "android.",
-            "platform.",
-        )
-        production.filesMatching(Regex("core/model|service/[^/]+/domain|cmp/feature/[^/]+/nav"))
-            .assertFalse(additionalMessage = "Rule: model, domain and nav use no frameworks") {
+    fun `model and domain use no frameworks`() {
+        production.filesMatching(Regex("core/model|service/[^/]+/domain"))
+            .assertFalse(additionalMessage = "Rule: model and domain use no frameworks") {
                 it.importsAnyOf(frameworks)
+            }
+    }
+
+    @Test
+    fun `feature api uses no frameworks but the Compose runtime`() {
+        production.filesMatching(Regex("cmp/feature/[^/]+/api"))
+            .assertFalse(additionalMessage = "Rule: feature api uses no frameworks but the Compose runtime") { file ->
+                file.imports.any { import ->
+                    frameworks.any(import.name::startsWith) && !import.name.startsWith(COMPOSE_RUNTIME)
+                }
             }
     }
 
@@ -57,13 +69,13 @@ class DependencyRulesTest {
     }
 
     @Test
-    fun `feature ui imports no other feature ui and no service data`() {
-        production.filesMatching(Regex("cmp/feature/[^/]+/ui"))
+    fun `feature impl imports no other feature impl and no service data`() {
+        production.filesMatching(Regex("cmp/feature/[^/]+/impl"))
             .assertFalse(
-                additionalMessage = "Rule: feature ui imports no other feature ui and no service data",
+                additionalMessage = "Rule: feature impl imports no other feature impl and no service data",
             ) { file ->
                 val own = file.modulePath()?.let(::packageOf).orEmpty()
-                file.imports.any { forbiddenInUi.matches(it.name) && !it.name.startsWith(own) }
+                file.imports.any { forbiddenInImpl.matches(it.name) && !it.name.startsWith(own) }
             }
     }
 

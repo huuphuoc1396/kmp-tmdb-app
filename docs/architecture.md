@@ -65,27 +65,27 @@ A small shopping app, chosen because it exercises every rule in this document:
 
 | Tier | Module | Role in the example |
 |---|---|---|
-| Libraries | `core:model` | `ProductId`, `Money`: used by two contexts and by a `nav` module |
+| Libraries | `core:model` | `ProductId`, `Money`: used by two contexts and by an `api` module |
 | Services | `service/catalog/{domain,data,fake}` | Products, categories, search. Remote + cached |
 | | `service/cart/{domain,data,fake}` | Cart lines. Local only |
 | | `service/account/{domain,data}` | Signed-in user, preferences (encrypted settings) |
 | | `service/checkout/domain` | Combines cart, catalog and account (see 5.3 rule 4) |
-| Features | `feature/product-list/ui` | Browse and search products |
-| | `feature/product-details/{nav,ui}` | One product; navigated to from the list |
-| | `feature/cart/{api,ui}` | Cart screen; exposes `CartBadge` and `AddToCartButton` entries used inside other screens |
+| Features | `feature/product-list/impl` | Browse and search products |
+| | `feature/product-details/{api,impl}` | One product; navigated to from the list |
+| | `feature/cart/{api,impl}` | Cart screen; exposes `CartBadge` and `AddToCartButton` entries used inside other screens |
 
 How the example uses each rule:
 
 | Rule | In the shop |
 |---|---|
-| Shared kernel (6.1) | `ProductId` lives in `core:model` because `catalog`, `cart` and `product-details/nav` all need it. `Category` stays in `catalog/domain`. |
+| Shared kernel (6.1) | `ProductId` lives in `core:model` because `catalog`, `cart` and `product-details/api` all need it. `Category` stays in `catalog/domain`. |
 | `domain → domain` (5.3) | `cart/domain → catalog/domain`: a cart line shows the current price and stock. `catalog/domain` depends on no other domain, so the chain is one level. |
 | Three or more domains | Checkout needs cart, catalog and account, so it gets its own context `service/checkout/domain` instead of a third dependency from `cart`. |
 | Use cases (6.2) | `ObserveCart` would only forward, so the ViewModel calls `CartRepository.observe()` directly. `AddToCart` checks stock and quantity limits, so it is a use case. `CalculateCartTotal` applies discounts, so it is a use case. |
 | Repository surface (6.2) | `CatalogRepository` exposes `observeProducts`, `refresh`, `search`. `upsertProducts` stays inside `catalog/data`. |
 | Offline-first (7) | Product lists are read from the database and refreshed by TTL; the cart is local only and works offline. |
 | Feature to feature (5.4) | `PriceTag` (stateless, used by list and details) goes to the design system. The cart badge on the details screen and the `AddToCartButton` inside each product-list row both come from `feature/cart/api`. |
-| Navigation | `product-list/ui` navigates through `product-details/nav` (`ProductDetailsRoute(productId: ProductId)`), never through `product-details/ui`. |
+| Navigation | `product-list/impl` navigates through `product-details/api` (`ProductDetailsRoute(productId: ProductId)`), never through `product-details/impl`. |
 | Fakes (8) | `FakeCatalogRepository` and `CatalogRepositoryContract` in `catalog/fake`; `CatalogRepositoryImplTest` and `FakeCatalogRepositoryTest` both extend the contract. |
 
 ---
@@ -107,7 +107,7 @@ Fast unit tests run as **Android host tests** (section 8): they run on the devel
 |---|---|---|
 | Libraries | `core/` | Infrastructure and a small shared kernel; no business features |
 | Services | `service/<context>/` | One business capability (bounded context): `domain`, `data`, `fake` |
-| Features | `cmp/feature/<feature>/` | Screens: `ui` (ViewModel + screen) and, when needed, `nav` / `api` |
+| Features | `cmp/feature/<feature>/` | Screens: `impl` (ViewModel + screen) and, when needed, `api` |
 
 `core:di` and each app shell are the **composition roots**: the only modules that see every implementation.
 
@@ -154,7 +154,7 @@ service/catalog/
 
 Gradle paths, accessors and packages follow the directory: `service/catalog/domain` → `:service:catalog:domain` →
 `projects.service.catalog.domain` → package `<root>.service.catalog.domain`, where `<root>` is
-`com.banhmilabs.tmdb`. Several modules share a leaf name (`domain`, `data`, `ui`), so the convention plugin gives each
+`com.banhmilabs.tmdb`. Several modules share a leaf name (`domain`, `data`, `impl`), so the convention plugin gives each
 a unique name from its path so Kotlin/Native klibs don't clash.
 
 The **public API of the shared core** is the set of `service/*/domain` modules. Apps never see `data`, `network` or
@@ -176,26 +176,25 @@ The **public API of the shared core** is the set of `service/*/domain` modules. 
 | `service/<ctx>/data` | data | Repository implementations, endpoints + DTOs, mappers, queries, Koin module |
 | `service/<ctx>/fake` | fake | In-memory repository fakes + the repository contract test |
 | `cmp/designsystem` | designsystem | Theme and design tokens (Material 3 color scheme, typography, shapes, `TmdbSpacing`, `TmdbSize`), stateless components used by two or more features, image loading, string resources |
-| `…/feature/<x>/nav` | nav | Route, Args, Result only |
-| `…/feature/<x>/api` | api | `nav` plus entry interfaces (for example a `@Composable` entry); replaces `nav` when needed |
-| `…/feature/<x>/ui` | ui | ViewModel, screen, implementations of the feature's entries |
+| `…/feature/<x>/api` | api | Route, Args, Result; entry interfaces (for example a `@Composable` entry) when another feature needs this feature's UI |
+| `…/feature/<x>/impl` | impl | ViewModel, screen, implementations of the feature's entries |
 
 ### 5.3 Dependency rules
 
 ```mermaid
 graph TD
-  ROOT[app shell + core:di] --> UI[feature/x/ui]
+  ROOT[app shell + core:di] --> IMPL[feature/x/impl]
   ROOT --> DATA[service/ctx/data]
-  UI --> NAV[feature/y/nav or api]
-  UI --> DOMAIN[service/ctx/domain]
-  UI --> DS[designsystem]
+  IMPL --> API[feature/y/api]
+  IMPL --> DOMAIN[service/ctx/domain]
+  IMPL --> DS[designsystem]
   DOMAIN -.->|one level, registered| DOMAIN2[service/other/domain]
   DATA --> DOMAIN
   FAKE[service/ctx/fake] --> DOMAIN
   DOMAIN --> KERNEL[core:common + core:model]
   DATA --> INFRA[core:network / database / datastore]
   INFRA --> SECURITY[core:security]
-  NAV --> MODEL[core:model]
+  API --> MODEL[core:model]
   DS --> MODEL
 ```
 
@@ -211,14 +210,14 @@ other infra modules):
 | domain | kernel, another context's `domain` (one level, see below) |
 | data | its own context's `domain`, kernel, infra |
 | fake | its own context's `domain`, kernel |
-| nav, api | `core:model` |
-| ui | its own and other features' `nav` / `api` in the same app, `service/*/domain`, its app's designsystem, kernel |
+| api | `core:model` |
+| impl | its own and other features' `api` in the same app, `service/*/domain`, its app's designsystem, kernel |
 | testing | kernel |
 | root | everything in its app and the shared core |
 | ios-sdk | everything in the shared core; no module depends on it |
 | test source sets | additionally `service/*/fake`, `core:testing` |
 
-Forbidden in particular: `ui → ui`, `ui → data`, `ui → infra`, `data → data`, `fake → data`, `domain → data` /
+Forbidden in particular: `impl → impl`, `impl → data`, `impl → infra`, `data → data`, `fake → data`, `domain → data` /
 `fake`, `fake` outside test source sets (or a demo app), anything → `core:ios`, and anything from the shared core
 to an app.
 
@@ -231,23 +230,23 @@ to an app.
 4. When one context would depend on three or more other domains, the combining logic moves to its own context (shop:
    `service/checkout/domain`).
 
-`domain`, `core:model` and `nav` import no frameworks (HTTP client, SQLDelight, Compose, `androidx.`, Koin,
-`android.`, `platform.`). `api` may use the Compose runtime for `@Composable` entry interfaces.
+`domain` and `core:model` import no frameworks (HTTP client, SQLDelight, Compose, `androidx.`, Koin, `android.`,
+`platform.`). `api` imports none either, except the Compose runtime (`androidx.compose.runtime`) for `@Composable`
+entry interfaces.
 
 ### 5.4 When feature A needs something from feature B
 
-Never `ui → ui`. By what A needs:
+Never `impl → impl`. By what A needs:
 
-1. Open B's screen: B's route from its `nav` module (below).
+1. Open B's screen: B's route from its `api` module (below).
 2. Data or logic: use `service/*/domain` directly.
 3. A stateless component: move it to the app's designsystem.
-4. A stateful component owned by B, wherever it sits in A (a section of A's screen or a badge on every row): rename
-   B's `nav` to `api` and declare an entry interface there next to the route, implement it in `B/ui` and bind it with
-   Koin. A's stateful screen gets the entry from Koin and passes it to its stateless `Content` as a `@Composable`
+4. A stateful component owned by B, wherever it sits in A (a section of A's screen or a badge on every row): declare
+   an entry interface in B's `api` next to the route, implement it in `B/impl` and bind it with Koin. A's stateful screen gets the entry from Koin and passes it to its stateless `Content` as a `@Composable`
    lambda, so previews and UI tests need no Koin. `api` holds only routes and interfaces; the implementation, its
-   ViewModel and its `domain` stay in `B/ui`, so a feature that only navigates to B doesn't depend on B's `domain`.
+   ViewModel and its `domain` stay in `B/impl`, so a feature that only navigates to B doesn't depend on B's `domain`.
 
-Navigation between features goes through the target feature's `nav` module. The source ViewModel builds the
+Navigation between features goes through the target feature's `api` module. The source ViewModel builds the
 target's route from that module (`title.id.toDetailsRoute()`, `FavoritesRoute`) and emits a `Navigate(route)` effect;
 its screen forwards it through `onNavigate: (Any) -> Unit`. The app shell builds the navigation graph, passes
 `navController.navigate` to every screen, and keeps the special back-stack rules (for example removing onboarding
@@ -261,8 +260,7 @@ The target structure is fixed, but a module is created only when it is needed:
 |---|---|
 | A service context | It has its own repository; until then the capability stays in the nearest context |
 | `service/<ctx>/fake` | Tests or a demo of another module need that context's fake repository |
-| `feature/<x>/nav` | Another feature navigates to this feature; until then the route lives in `ui` |
-| `feature/<x>/api` (rename of `nav`) | The feature must expose an entry component (5.4 rule 4) |
+| `feature/<x>/api` | Another feature navigates to this feature or needs one of its entries (5.4 rule 4); until then the route lives in `impl` |
 | `cmp/designsystem` | The first stateless component is used by two features |
 | An app directory | Its first screen is built |
 | A per-feature demo app | Building the full app slows down feature development |
@@ -273,7 +271,7 @@ The target structure is fixed, but a module is created only when it is needed:
 
 ### 6.1 Where a model lives
 
-A model goes in `core:model` only when **two or more contexts** need it, or a `nav` / `api` module does. Modules of
+A model goes in `core:model` only when **two or more contexts** need it, or an `api` module does. Modules of
 the same context and features that reach it through a `domain` don't count. Everything else stays in its context's
 `domain`. Keep `core:model` small: IDs and value types first, full models only when unavoidable.
 
@@ -377,10 +375,10 @@ Kover come from its type. The rule table and type parsing have unit tests in `bu
 
 Module paths recognised by `moduleTypeOf`: `:core:<name>`, `:service:<ctx>:domain|data|fake`,
 `:cmp:designsystem`, `:cmp:composeApp`, `:cmp:androidApp` and
-`:cmp:feature:<x>:nav|api|ui`. The shared core (`core/`, `service/`) never depends on an app.
+`:cmp:feature:<x>:api|impl`. The shared core (`core/`, `service/`) never depends on an app.
 
 `tmdb.module` configures `cmp/`: `composeApp` as a KMP library with the iOS framework, `androidApp` as an Android
-application, and Compose Multiplatform on its `designsystem`, `ui` and `composeApp` modules.
+application, and Compose Multiplatform on its `designsystem`, `impl` and `composeApp` modules.
 
 The standalone `native-*` projects are outside the KMP build, so neither `tmdb.module` nor Konsist checks them. Their
 boundary is the published API: they compile only against what the core publishes. Each runs its own Detekt and unit
@@ -426,7 +424,7 @@ tests.
 ```
 cmp/
 ├── designsystem/         # Theme, typography, stateless components, image loading, Compose resources
-├── feature/<x>/{nav,api,ui}/
+├── feature/<x>/{api,impl}/
 ├── composeApp/           # App(), type-safe navigation graph, feature Koin modules, MainViewController()
 ├── androidApp/           # Activity, Application
 ├── iosApp/               # Hosts ComposeUIViewController only
@@ -443,14 +441,14 @@ The stateful `<Feature>Screen(callbacks, viewModel = koinViewModel())` collects 
 navigation effect to another feature is `Navigate(route)` and goes to `onNavigate`, other effects (back, open a URL)
 go to their own callbacks or are handled in the screen. It draws the stateless `<Feature>Content(state, onIntent)`, which UI tests
 and previews use without Koin. The navigation entry only declares the destination and calls `<Feature>Screen`. There is no shared MVI base class until a second
-feature needs one. Reference: `cmp/feature/onboarding/ui`.
+feature needs one. Reference: `cmp/feature/onboarding/impl`.
 
-Packages inside a feature `ui` module are organized by screen, not by layer; the module is already the feature and
+Packages inside a feature `impl` module are organized by screen, not by layer; the module is already the feature and
 layer boundary. Only `navigation/` and `di/` are fixed packages:
 
 ```
-feature/<x>/ui/src/commonMain/kotlin/<root>/cmp/feature/<x>/ui/
-├── navigation/                   NavGraphBuilder.<x>Screen(callbacks); <X>Route here only until a nav module exists
+feature/<x>/impl/src/commonMain/kotlin/<root>/cmp/feature/<x>/impl/
+├── navigation/                   NavGraphBuilder.<x>Screen(callbacks); <X>Route here only until an api module exists
 ├── di/                           Koin module (public)
 ├── <X>Contract.kt                <X>UiState, <X>Intent, <X>Effect
 ├── <X>ViewModel.kt
@@ -592,7 +590,7 @@ The module tiers follow how large Android codebases are modularized (section 1).
 
 | Source | What this architecture takes from it |
 |---|---|
-| Airbnb, [Introducing Trio, Part II](https://medium.com/p/fe836013a798) | A `feat` module per feature plus a small `nav` module; features never depend on each other (`cmp/feature/<x>/{nav,ui}`) |
+| Airbnb, [Introducing Trio, Part II](https://medium.com/p/fe836013a798) | A `feat` module per feature plus a small `nav` module; features never depend on each other (`cmp/feature/<x>/{api,impl}`) |
 | Ben Schwab (Airbnb), [Scaling your Android app with modularization](https://www.slideshare.net/slideshow/scaling-your-android-app-with-modularization/189450767) | Feature and nav modules at scale |
 | Square, [Isolated Development (DPE Summit 2022)](https://dpe.org/files/sessions/2022/DPESummit_Isolated_Development.pdf) | `public` / `impl` / `fake` modules per unit (`service/<ctx>/{domain,data,fake}`) |
 | Ralf Wondratschek (Square), [Android at Scale @Square](https://speakerdeck.com/vrallev/android-at-scale-at-square) | Layers hide implementation details; modules for build speed and isolation |
@@ -600,4 +598,4 @@ The module tiers follow how large Android codebases are modularized (section 1).
 | Slack, [Stabilize, Modularize, Modernize: Scaling Slack's Mobile Codebases, Part 2](https://slack.engineering/stabilize-modularize-modernize-scaling-slacks-mobile-codebases-2/) | Features / Services / Libraries tiers (`cmp/feature`, `service/`, `core/`) |
 | Slack, [Part 1](https://slack.engineering/stabilize-modularize-modernize-scaling-slacks-mobile-codebases/) and [Modernization](https://slack.engineering/scaling-slacks-mobile-codebases-modernization/) | Context for the modularization effort |
 | Android Developers, [Common modularization patterns](https://developer.android.com/topic/modularization/patterns) | Official guidance on feature, data and common modules |
-| Android Developers, [Modularize navigation code](https://developer.android.com/guide/navigation/navigation-3/modularize) | `api` / `impl` split for navigation keys (the `nav` → `api` rename, section 5.4) |
+| Android Developers, [Modularize navigation code](https://developer.android.com/guide/navigation/navigation-3/modularize) | `api` / `impl` split for navigation keys (section 5.4) |
