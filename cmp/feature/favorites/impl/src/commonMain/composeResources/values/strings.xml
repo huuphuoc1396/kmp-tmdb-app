@@ -8,4 +8,7 @@
         <item quantity="one">%1$d title</item>
         <item quantity="other">%1$d titles</item>
     </plurals>
+    <string name="favorites_section_title">Favorites</string>
+    <string name="favorites_section_subtitle">Saved to watch whenever you like.</string>
+    <string name="favorites_section_view_all">View all</string>
 </resources>

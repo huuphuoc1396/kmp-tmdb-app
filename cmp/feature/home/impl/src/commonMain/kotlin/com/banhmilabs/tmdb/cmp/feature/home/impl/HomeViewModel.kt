@@ -3,14 +3,10 @@ package com.banhmilabs.tmdb.cmp.feature.home.impl
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.banhmilabs.tmdb.cmp.feature.favorites.api.FavoritesRoute
 import com.banhmilabs.tmdb.cmp.feature.titledetails.api.toDetailsRoute
 import com.banhmilabs.tmdb.core.common.AppResult
 import com.banhmilabs.tmdb.core.model.Language
 import com.banhmilabs.tmdb.core.model.Title
-import com.banhmilabs.tmdb.service.favorites.domain.FavoritesRepository
-import com.banhmilabs.tmdb.service.title.domain.FavoriteTitle
-import com.banhmilabs.tmdb.service.title.domain.ObserveFavoriteTitles
 import com.banhmilabs.tmdb.service.title.domain.TitleCategory
 import com.banhmilabs.tmdb.service.title.domain.TitleListType
 import com.banhmilabs.tmdb.service.title.domain.TitleListsRepository
@@ -26,24 +22,19 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
-internal const val HOME_FAVORITES_LIMIT = 10
 internal const val SELECTED_CATEGORY_KEY = "selectedCategory"
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class HomeViewModel(
     private val repository: TitleListsRepository,
-    observeFavoriteTitles: ObserveFavoriteTitles,
-    private val favoritesRepository: FavoritesRepository,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val category = MutableStateFlow(
@@ -55,13 +46,6 @@ internal class HomeViewModel(
 
     private val failed = MutableStateFlow(emptySet<ListKey>())
     private val manualRefresh = MutableStateFlow(false)
-
-    private val favorites: Flow<List<FavoriteTitle>> = language
-        .filterNotNull()
-        .flatMapLatest { observeFavoriteTitles(it) }
-        .onStart { emit(emptyList()) }
-
-    private val pendingRemoval = MutableStateFlow<FavoriteTitle?>(null)
 
     val state: StateFlow<HomeUiState> = selection
         .flatMapLatest { current ->
@@ -79,10 +63,6 @@ internal class HomeViewModel(
                 )
             }
         }
-        .combine(favorites) { lists, all ->
-            lists.copy(favorites = all.take(HOME_FAVORITES_LIMIT), favoritesCount = all.size)
-        }
-        .combine(pendingRemoval) { current, pending -> current.copy(pendingRemoval = pending) }
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
@@ -109,17 +89,7 @@ internal class HomeViewModel(
             is HomeIntent.TitleClicked -> openTitle(intent.title)
             HomeIntent.Refresh -> refreshAll()
             is HomeIntent.Retry -> retry(intent.listType)
-            is HomeIntent.FavoriteClicked -> send(HomeEffect.Navigate(intent.id.toDetailsRoute()))
-            HomeIntent.SeeAllFavoritesClicked -> send(HomeEffect.Navigate(FavoritesRoute))
-            is HomeIntent.RemoveFavoriteClicked -> pendingRemoval.compareAndSet(null, intent.favorite)
-            HomeIntent.RemoveFavoriteConfirmed -> confirmRemoval()
-            HomeIntent.RemoveFavoriteDismissed -> pendingRemoval.value = null
         }
-    }
-
-    private fun confirmRemoval() {
-        val favorite = pendingRemoval.getAndUpdate { null } ?: return
-        viewModelScope.launch { favoritesRepository.setFavorite(favorite.id, isFavorite = false) }
     }
 
     private fun selectCategory(selected: TitleCategory) {

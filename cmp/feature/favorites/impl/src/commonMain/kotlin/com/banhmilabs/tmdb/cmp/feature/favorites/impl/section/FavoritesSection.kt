@@ -1,4 +1,4 @@
-package com.banhmilabs.tmdb.cmp.feature.home.impl.component
+package com.banhmilabs.tmdb.cmp.feature.favorites.impl.section
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,6 +25,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,39 +40,71 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.banhmilabs.tmdb.cmp.designsystem.TmdbSize
 import com.banhmilabs.tmdb.cmp.designsystem.TmdbSpacing
 import com.banhmilabs.tmdb.cmp.designsystem.component.FavoriteHeart
 import com.banhmilabs.tmdb.cmp.designsystem.component.PosterTile
+import com.banhmilabs.tmdb.cmp.designsystem.component.RemoveFavoriteDialog
 import com.banhmilabs.tmdb.cmp.designsystem.component.removeFavoriteLabel
 import com.banhmilabs.tmdb.cmp.designsystem.preview.TmdbComponentPreviews
 import com.banhmilabs.tmdb.cmp.designsystem.preview.TmdbPreview
 import com.banhmilabs.tmdb.cmp.designsystem.text.NameText
 import com.banhmilabs.tmdb.cmp.designsystem.text.metaLine
-import com.banhmilabs.tmdb.cmp.feature.home.impl.generated.resources.Res
-import com.banhmilabs.tmdb.cmp.feature.home.impl.generated.resources.home_favorites_loading
-import com.banhmilabs.tmdb.cmp.feature.home.impl.generated.resources.home_favorites_subtitle
-import com.banhmilabs.tmdb.cmp.feature.home.impl.generated.resources.home_favorites_title
-import com.banhmilabs.tmdb.cmp.feature.home.impl.generated.resources.home_favorites_view_all
-import com.banhmilabs.tmdb.cmp.feature.home.impl.generated.resources.ic_chevron_right
-import com.banhmilabs.tmdb.cmp.feature.home.impl.previewFavorites
+import com.banhmilabs.tmdb.cmp.feature.favorites.impl.generated.resources.Res
+import com.banhmilabs.tmdb.cmp.feature.favorites.impl.generated.resources.favorites_loading
+import com.banhmilabs.tmdb.cmp.feature.favorites.impl.generated.resources.favorites_section_subtitle
+import com.banhmilabs.tmdb.cmp.feature.favorites.impl.generated.resources.favorites_section_title
+import com.banhmilabs.tmdb.cmp.feature.favorites.impl.generated.resources.favorites_section_view_all
+import com.banhmilabs.tmdb.cmp.feature.favorites.impl.generated.resources.ic_chevron_right
+import com.banhmilabs.tmdb.cmp.feature.favorites.impl.previewFavorites
+import com.banhmilabs.tmdb.core.model.Language
 import com.banhmilabs.tmdb.core.model.TitleId
 import com.banhmilabs.tmdb.core.model.TitleType
 import com.banhmilabs.tmdb.service.title.domain.FavoriteTitle
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 internal fun FavoritesSection(
-    favorites: List<FavoriteTitle>,
-    count: Int,
-    onFavoriteClick: (TitleId) -> Unit,
-    onRemoveClick: (FavoriteTitle) -> Unit,
-    onSeeAll: () -> Unit,
+    onNavigate: (Any) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: FavoritesSectionViewModel = koinViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val currentOnNavigate by rememberUpdatedState(onNavigate)
+    val language = Language.fromLocaleTag(Locale.current.toLanguageTag())
+    LaunchedEffect(language) {
+        viewModel.onIntent(FavoritesSectionIntent.LanguageChanged(language))
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                is FavoritesSectionEffect.Navigate -> currentOnNavigate(effect.route)
+            }
+        }
+    }
+    FavoritesSectionContent(state = state, onIntent = viewModel::onIntent, modifier = modifier)
+}
+
+@Composable
+internal fun FavoritesSectionContent(
+    state: FavoritesSectionUiState,
+    onIntent: (FavoritesSectionIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    state.pendingRemoval?.let { pending ->
+        RemoveFavoriteDialog(
+            titleName = pending.summary?.name,
+            onConfirm = { onIntent(FavoritesSectionIntent.RemoveFavoriteConfirmed) },
+            onDismiss = { onIntent(FavoritesSectionIntent.RemoveFavoriteDismissed) },
+        )
+    }
+    if (state.count == 0) return
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.large
@@ -82,13 +117,13 @@ internal fun FavoritesSection(
             .padding(top = TmdbSpacing.lg, bottom = TmdbSpacing.md),
     ) {
         FavoritesHeader(
-            count = count,
-            onSeeAll = onSeeAll,
+            count = state.count,
+            onSeeAll = { onIntent(FavoritesSectionIntent.SeeAllClicked) },
             modifier = Modifier.fillMaxWidth().padding(start = TmdbSpacing.sm, end = TmdbSpacing.xxs),
         )
         Spacer(modifier = Modifier.height(TmdbSpacing.sm))
         Text(
-            text = stringResource(Res.string.home_favorites_subtitle),
+            text = stringResource(Res.string.favorites_section_subtitle),
             modifier = Modifier.padding(horizontal = TmdbSpacing.sm),
             color = colors.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
@@ -99,11 +134,11 @@ internal fun FavoritesSection(
             contentPadding = PaddingValues(horizontal = TmdbSpacing.sm),
             horizontalArrangement = Arrangement.spacedBy(TmdbSpacing.sm),
         ) {
-            items(favorites, key = { "${it.id.type}-${it.id.tmdbId}" }) { favorite ->
+            items(state.favorites, key = { "${it.id.type}-${it.id.tmdbId}" }) { favorite ->
                 FavoriteItem(
                     favorite = favorite,
-                    onClick = { onFavoriteClick(favorite.id) },
-                    onRemoveClick = { onRemoveClick(favorite) },
+                    onClick = { onIntent(FavoritesSectionIntent.TitleClicked(favorite.id)) },
+                    onRemoveClick = { onIntent(FavoritesSectionIntent.RemoveFavoriteClicked(favorite)) },
                 )
             }
         }
@@ -117,7 +152,7 @@ private fun FavoritesHeader(count: Int, onSeeAll: () -> Unit, modifier: Modifier
         content = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = stringResource(Res.string.home_favorites_title),
+                    text = stringResource(Res.string.favorites_section_title),
                     modifier = Modifier.semantics { heading() },
                     color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.titleLarge,
@@ -176,7 +211,7 @@ private fun ViewAll(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stringResource(Res.string.home_favorites_view_all),
+            text = stringResource(Res.string.favorites_section_view_all),
             modifier = Modifier.weight(1f, fill = false),
             color = accent,
             style = MaterialTheme.typography.labelLarge,
@@ -196,7 +231,7 @@ private fun ViewAll(onClick: () -> Unit) {
 @Composable
 private fun FavoriteItem(favorite: FavoriteTitle, onClick: () -> Unit, onRemoveClick: () -> Unit) {
     val summary = favorite.summary
-    val label = summary?.name ?: stringResource(Res.string.home_favorites_loading)
+    val label = summary?.name ?: stringResource(Res.string.favorites_loading)
     Box(modifier = Modifier.width(96.dp)) {
         Column(
             modifier = Modifier
@@ -255,14 +290,14 @@ private fun RemoveButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 @TmdbComponentPreviews
 @Composable
-private fun FavoritesSectionPreview() {
+private fun FavoritesSectionContentPreview() {
     TmdbPreview {
-        FavoritesSection(
-            favorites = previewFavorites + FavoriteTitle(TitleId(tmdbId = 99, type = TitleType.TV), summary = null),
-            count = 12,
-            onFavoriteClick = {},
-            onRemoveClick = {},
-            onSeeAll = {},
+        FavoritesSectionContent(
+            state = FavoritesSectionUiState(
+                favorites = previewFavorites + FavoriteTitle(TitleId(tmdbId = 99, type = TitleType.TV), summary = null),
+                count = 12,
+            ),
+            onIntent = {},
             modifier = Modifier.padding(TmdbSpacing.md),
         )
     }

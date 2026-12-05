@@ -10,8 +10,4 @@
     <string name="home_row_empty">Chưa có gì để hiển thị.</string>
     <string name="home_row_error">Không tải được các phim này.</string>
     <string name="home_retry">Thử lại</string>
-    <string name="home_favorites_title">Yêu thích</string>
-    <string name="home_favorites_subtitle">Đã lưu để xem bất cứ lúc nào.</string>
-    <string name="home_favorites_view_all">Xem tất cả</string>
-    <string name="home_favorites_loading">Đang tải phim</string>
 </resources>

@@ -13,7 +13,7 @@ Current state: early. Production code exists in `core:common` (`AppResult`, `App
 (`service/title/{domain,data,fake}`, featured and popular lists and title details cached in SQLDelight), the `favorites` context
 (`service/favorites/{domain,data,fake}`, local favorites in SQLDelight; the favorites list with title data is the
 `ObserveFavoriteTitles` use case in `service:title:domain`), `core:testing` (`MainDispatcherTest`),
-the `cmp/` features onboarding (`cmp/feature/onboarding/impl`), Home with its favorites section (`cmp/feature/home/impl`)
+the `cmp/` features onboarding (`cmp/feature/onboarding/impl`), Home (`cmp/feature/home/impl`) with the favorites section from My favorites
 and My favorites (`cmp/feature/favorites/impl`), the `api` modules of title details and My favorites
 (`cmp/feature/{title-details,favorites}/api`, their routes), and the `native-ios`
 onboarding, Home, My favorites and Title details (`native-ios/TmdbNative/{Onboarding,Home,Favorites,TitleDetails}`). The other `core/*` modules are still
@@ -125,7 +125,8 @@ forbidden `project(...)` dependency fails configuration with `Rule: <from> -> <t
 `cmp:androidApp`); the `domain → domain`
 allowlist is `DependencyRules.domainAllowlist` (one level, checked); the shared core never depends on an app. Enforced by Konsist (`architecture-test/`, over
 `core/`, `service/`, `cmp/`): `core:model`, `service/*/domain` import no frameworks (Ktor,
-SQLDelight, `androidx.`, Compose, Koin, `android.`, `platform.`), and `cmp/feature/*/api` none but the Compose runtime; `domain` imports no `data`/`fake`/infrastructure/`di`;
+SQLDelight, `androidx.`, Compose, Koin, `android.`, `platform.`), and `cmp/feature/*/api` none but the Compose runtime and `Modifier`;
+`cmp/feature/*/api` holds only contracts (data classes, enums, data objects, interfaces; `@Composable` only as abstract members); `domain` imports no `data`/`fake`/infrastructure/`di`;
 `network`/`database`/`datastore` import no `service`/`di`; feature `impl` imports no other `impl` and no `data`; every
 file uses the package of its path (`service/title/domain` → `com.banhmilabs.tmdb.service.title.domain`).
 
@@ -176,6 +177,7 @@ file uses the package of its path (`service/title/domain` → `com.banhmilabs.tm
 | Test Main dispatcher (ViewModel tests) | extend `MainDispatcherTest` | `core:testing` |
 | Test `DispatcherProvider` | `TestDispatcherProvider(dispatcher)` | `core:testing` |
 | Remote images (posters) | Coil 3 `AsyncImage`; the loader (Ktor network fetcher) is set in `App()` | `cmp/*` |
+| Show the favorites section in another cmp screen (draws nothing without favorites) | `FavoritesSectionEntry` (Koin, `koinInject()`) | `cmp/feature/favorites/api` |
 | Confirm removing a favorite (cmp; `removeFavoriteLabel()` for the heart button) | `RemoveFavoriteDialog` | `cmp/designsystem` |
 | Poster image or name placeholder at any size (cmp) | `PosterTile` (`PosterRow` for a row of 124×188 posters) | `cmp/designsystem` |
 | Compose previews (cmp and native-android; English, pt-BR, Vietnamese, large text, in `TmdbTheme` on `surface`) | `TmdbPreview { }` with `@TmdbPreviews` (phone frame) for `<Feature>Content`, `@TmdbComponentPreviews` for components; `private` previews at the end of the composable's own file (no separate preview files), sample data shared by a screen and its components is `internal` in the `*Screen.kt`; every non-private composable but `*Screen`/`App` has one, posters show the name placeholder | `cmp/designsystem` (same in `native-android` `designsystem/preview`) |

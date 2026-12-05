@@ -35,3 +35,13 @@ internal fun Project.configureComposeMultiplatform() {
     }
     dependencies.add("androidRuntimeClasspath", libs.findLibrary("compose-ui-tooling").get())
 }
+
+internal fun Project.configureComposeEntries() {
+    pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
+    extensions.configure<KotlinMultiplatformExtension> {
+        sourceSets.getByName("commonMain").dependencies {
+            api(libs.findLibrary("compose-runtime").get())
+            api(libs.findLibrary("compose-ui").get())
+        }
+    }
+}
